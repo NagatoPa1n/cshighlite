@@ -1,0 +1,16 @@
+{
+  "name": "cshighlite-render-worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Records CS2 highlights with HLAE and edits them with FFmpeg. Runs on a Windows PC with CS2 installed.",
+  "type": "module",
+  "engines": { "node": ">=22.15" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "check": "node --env-file-if-exists=.env src/check.js",
+    "replay": "node --env-file-if-exists=.env src/replay.js"
+  },
+  "dependencies": {
+    "amqplib": "0.10.9"
+  }
+}

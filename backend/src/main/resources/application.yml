@@ -1,0 +1,91 @@
+server:
+  port: 8080
+  forward-headers-strategy: framework
+  # FACEIT redirects back to https://, so local runs serve HTTPS with a self-signed cert (see .env)
+  ssl:
+    enabled: ${SSL_ENABLED:false}
+    certificate: ${SSL_CERTIFICATE:}
+    certificate-private-key: ${SSL_CERTIFICATE_PRIVATE_KEY:}
+  # Show the reason (e.g. "Fragmovies are a Pro feature") in API error responses so the website can display it
+  error:
+    include-message: always
+
+spring:
+  config:
+    # Reads ../.env when you run the backend from the backend folder (mvn spring-boot:run or IntelliJ)
+    import: "optional:file:../.env[.properties],optional:file:.env[.properties]"
+  application:
+    name: cshighlite-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/cshighlite}
+    username: ${DB_USER:cshighlite}
+    password: ${DB_PASSWORD:cshighlite}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+  servlet:
+    multipart:
+      max-file-size: 1GB
+      max-request-size: 1GB
+  security:
+    oauth2:
+      client:
+        registration:
+          faceit:
+            client-name: FACEIT
+            client-id: ${FACEIT_CLIENT_ID:}
+            client-secret: ${FACEIT_CLIENT_SECRET:}
+            authorization-grant-type: authorization_code
+            client-authentication-method: client_secret_basic
+            redirect-uri: "{baseUrl}/login/oauth2/code/faceit"
+            # FACEIT's userinfo endpoint requires the openid scope.
+            scope: ${FACEIT_SCOPES:openid,profile,email}
+        provider:
+          faceit:
+            # Check these against your app's settings on developers.faceit.com.
+            authorization-uri: ${FACEIT_AUTH_URI:https://accounts.faceit.com}
+            token-uri: ${FACEIT_TOKEN_URI:https://api.faceit.com/auth/v1/oauth/token}
+            user-info-uri: ${FACEIT_USERINFO_URI:https://api.faceit.com/auth/v1/resources/userinfo}
+            # Keys for checking the signed id_token (from https://api.faceit.com/auth/v1/openid_configuration).
+            # Don't set issuer-uri: FACEIT doesn't serve the standard /.well-known discovery path.
+            jwk-set-uri: ${FACEIT_JWK_SET_URI:https://api.faceit.com/auth/v1/oauth/certs}
+            user-name-attribute: ${FACEIT_USER_ID_ATTRIBUTE:guid}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+app:
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  faceit:
+    api-key: ${FACEIT_API_KEY:}
+    data-base-url: https://open.faceit.com/data/v4
+    download-base-url: https://open.faceit.com/download/v2
+  storage:
+    # Address the backend and workers use (inside Docker: http://minio:9000)
+    endpoint: ${S3_ENDPOINT:http://localhost:9000}
+    # Address browsers use for video downloads
+    public-endpoint: ${S3_PUBLIC_ENDPOINT:http://localhost:9000}
+    # Address the Go parser downloads demos from. Differs from endpoint when the backend runs
+    # outside Docker but the parser runs inside it (then: http://minio:9000). Empty = same as endpoint.
+    parser-endpoint: ${S3_PARSER_ENDPOINT:}
+    region: ${S3_REGION:us-east-1}
+    bucket: ${S3_BUCKET:cshighlite}
+    access-key: ${S3_ACCESS_KEY:minioadmin}
+    secret-key: ${S3_SECRET_KEY:minioadmin}
+  sync:
+    interval-ms: ${SYNC_INTERVAL_MS:300000}
+    matches-per-sync: ${SYNC_MATCHES:10}
+  limits:
+    free-renders-per-day: ${FREE_RENDERS_PER_DAY:3}
+    fragmovie-pro-only: ${FRAGMOVIE_PRO_ONLY:true}

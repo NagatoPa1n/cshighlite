@@ -1,0 +1,21 @@
+.env
+backend/target/
+*.dem
+*.dem.gz
+*.dem.zst
+.idea/
+.vscode/
+*.iml
+
+# Local HTTPS certificate
+keystore.p12
+*.p12
+certs/
+web/node_modules/
+web/.next/
+*.tsbuildinfo
+web/.env.local
+render-worker/node_modules/
+render-worker/work/
+render-worker/tools/
+render-worker/.env

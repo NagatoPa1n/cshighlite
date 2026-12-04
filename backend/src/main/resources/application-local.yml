@@ -1,0 +1,10 @@
+# Local HTTPS for testing "Sign in with FACEIT" (FACEIT only accepts https redirect URLs).
+# Start with:  mvn spring-boot:run -Dspring-boot.run.profiles=local
+# Then open:   https://localhost:8080/oauth2/authorization/faceit
+server:
+  ssl:
+    enabled: true
+    key-store: ${SSL_KEYSTORE:file:keystore.p12}
+    key-store-password: ${SSL_KEYSTORE_PASSWORD:changeit}
+    key-store-type: PKCS12
+    key-alias: cshighlite

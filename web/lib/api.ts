@@ -1,0 +1,126 @@
+import type { Highlight, Match, Me, Render, RenderOptions } from "./types";
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+export const signInUrl =
+  `${process.env.NEXT_PUBLIC_BACKEND_URL ?? "https://localhost:8080"}/oauth2/authorization/faceit`;
+
+function defaultMessage(status: number): string {
+  switch (status) {
+    case 0: return "Can't reach the server. Is the backend running?";
+    case 401: return "Please sign in again.";
+    case 402: return "This is a Pro feature.";
+    case 404: return "Not found.";
+    case 429: return "You've reached today's render limit.";
+    default: return `Something went wrong (HTTP ${status}).`;
+  }
+}
+
+function messageFrom(status: number, body: string): string {
+  try {
+    const json = JSON.parse(body);
+    if (json.message && json.message !== "No message available") return json.message;
+  } catch {
+    // not JSON
+  }
+  return defaultMessage(status);
+}
+
+// POST/PATCH need the CSRF token from /api/csrf in the X-XSRF-TOKEN header.
+let csrfPromise: Promise<string> | null = null;
+
+function csrfToken(): Promise<string> {
+  if (!csrfPromise) {
+    csrfPromise = fetch("/api/csrf", { cache: "no-store" })
+      .then(async (r) => {
+        if (!r.ok) throw new ApiError(r.status, defaultMessage(r.status));
+        return (await r.json()).token as string;
+      })
+      .catch((e) => {
+        csrfPromise = null;
+        throw e;
+      });
+  }
+  return csrfPromise;
+}
+
+async function request<T>(path: string, opts: { method?: string; json?: unknown } = {}): Promise<T> {
+  const method = opts.method ?? "GET";
+  const send = async () => {
+    const headers: Record<string, string> = { Accept: "application/json" };
+    if (opts.json !== undefined) headers["Content-Type"] = "application/json";
+    if (method !== "GET") headers["X-XSRF-TOKEN"] = await csrfToken();
+    return fetch(`/api${path}`, {
+      method,
+      headers,
+      body: opts.json !== undefined ? JSON.stringify(opts.json) : undefined,
+      cache: "no-store",
+    });
+  };
+
+  let res: Response;
+  try {
+    res = await send();
+    // A stale CSRF token (e.g. after signing in again) gets a 403: fetch a fresh one and retry once.
+    if (res.status === 403 && method !== "GET") {
+      csrfPromise = null;
+      res = await send();
+    }
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    throw new ApiError(0, defaultMessage(0));
+  }
+
+  const body = await res.text();
+  if (!res.ok) throw new ApiError(res.status, messageFrom(res.status, body));
+  return (body ? JSON.parse(body) : undefined) as T;
+}
+
+/** Uploads a demo with progress (fetch can't report upload progress). */
+export async function uploadDemo(file: File, onProgress: (percent: number) => void): Promise<{ matchId: number }> {
+  const token = await csrfToken();
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/matches/upload");
+    xhr.setRequestHeader("X-XSRF-TOKEN", token);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(Math.round((e.loaded * 100) / e.total));
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve(JSON.parse(xhr.responseText));
+      else reject(new ApiError(xhr.status, messageFrom(xhr.status, xhr.responseText)));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "Upload failed. Check your connection and try again."));
+    const form = new FormData();
+    form.append("file", file);
+    xhr.send(form);
+  });
+}
+
+export const api = {
+  me: () => request<Me>("/me"),
+  updateMe: (changes: { autoImport?: boolean }) => request<Me>("/me", { method: "PATCH", json: changes }),
+  logout: async () => {
+    await request<void>("/logout", { method: "POST" });
+    csrfPromise = null;
+  },
+
+  matches: () => request<Match[]>("/matches?limit=50"),
+  match: (id: string | number) => request<Match>(`/matches/${id}`),
+  matchHighlights: (id: string | number, mine: boolean) =>
+    request<Highlight[]>(`/matches/${id}/highlights?mine=${mine}`),
+  sync: () => request<{ status: string }>("/matches/sync", { method: "POST" }),
+  bestHighlights: () => request<Highlight[]>("/highlights?limit=100"),
+
+  renderClips: (highlightIds: number[], options: RenderOptions) =>
+    request<Render[]>("/renders/clips", { method: "POST", json: { highlightIds, options } }),
+  renderFragmovie: (highlightIds: number[], title: string, options: RenderOptions) =>
+    request<Render>("/renders/fragmovie", { method: "POST", json: { highlightIds, title, options } }),
+  render: (id: string) => request<Render>(`/renders/${id}`),
+  renders: () => request<Render[]>("/renders"),
+  clips: () => request<Render[]>("/clips"),
+};
