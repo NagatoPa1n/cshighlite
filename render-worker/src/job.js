@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
-import { config } from "./config.js";
+import { config, videoSettings } from "./config.js";
 import { Cs2 } from "./cs2.js";
 import { getDemo } from "./demo.js";
-import { finish, prepareSegment, thumbnail } from "./edit.js";
+import { endScreen, finish, prepareSegment, thumbnail, videoSize } from "./edit.js";
 import { log } from "./log.js";
-import { applyView, loadDemo, recordSegment, setupRecording } from "./record.js";
+import { applyView, loadDemo, recordHighlight, setupRecording } from "./record.js";
 
 /** Records and edits one job. report(status, progress) is called along the way. */
 export async function render(job, report) {
@@ -15,7 +15,8 @@ export async function render(job, report) {
   fs.writeFileSync(path.join(workDir, "job.json"), JSON.stringify(job, null, 2));
   const segments = job.segments ?? [];
   if (segments.length === 0) throw new Error("Job has no segments");
-  log(`job ${job.jobId}: ${job.kind} "${job.title ?? ""}" with ${segments.length} segment(s)`);
+  const video = videoSettings(job.options);
+  log(`job ${job.jobId}: ${job.kind} "${job.title ?? ""}" with ${segments.length} segment(s), ${video.label}`);
 
   report("RECORDING", 1);
   // Download all demos first so CS2 isn't kept waiting.
@@ -27,31 +28,61 @@ export async function render(job, report) {
   const cs2 = new Cs2(path.join(workDir, "cs2-console.log"));
   const recordings = [];
   try {
-    await cs2.start();
-    await setupRecording(cs2);
+    await cs2.start(...video.record);
+    await setupRecording(cs2, video.fps);
     report("RECORDING", 5);
 
     let loaded = null;
     for (const [i, s] of segments.entries()) {
-      if (loaded !== s.matchId) {
-        await loadDemo(cs2, demos.get(s.matchId));
-        await applyView(cs2, job.options);
-        loaded = s.matchId;
+      try {
+        if (loaded !== s.matchId) {
+          await loadDemo(cs2, demos.get(s.matchId));
+          await applyView(cs2, job.options);
+          loaded = s.matchId;
+        }
+        recordings.push(await recordHighlight(cs2, s, path.join(workDir, `seg-${i + 1}`), job.options));
+      } catch (e) {
+        // CS2 closing while it plays a demo means it crashed on that demo (seen with some FACEIT
+        // demos, also without HLAE). Say so instead of the bare "Lost connection" message.
+        if (/Lost connection to the CS2 console/.test(e.message)) {
+          throw new Error(
+            `CS2 crashed while playing the demo of match ${s.matchId} (round ${s.round}). ` +
+            "This demo can't be played by CS2 right now; pick highlights from another match.",
+          );
+        }
+        throw e;
       }
-      recordings.push(await recordSegment(cs2, s, path.join(workDir, `seg-${i + 1}`), job.options));
       report("RECORDING", 5 + Math.round(((i + 1) / segments.length) * 65));
     }
   } finally {
     await cs2.quit();
   }
 
+  // CS2 can't make its window bigger than the screen: then a 2K video is upscaled from a smaller recording.
+  if (recordings.length > 0) {
+    const got = await videoSize(recordings[0].video);
+    const [rw, rh] = video.record;
+    if (got.width < rw || got.height < rh) {
+      log(`warning: asked CS2 for ${rw}x${rh} but it recorded ${got.width}x${got.height} (screen too small?); the video is upscaled`);
+    }
+  }
+
   report("ENCODING", 72);
   const parts = [];
   for (const [i, rec] of recordings.entries()) {
-    parts.push(await prepareSegment(rec, job.options, path.join(workDir, `part-${i + 1}.mp4`)));
+    parts.push(await prepareSegment(rec, job.options, path.join(workDir, `part-${i + 1}.mp4`), video));
     report("ENCODING", 72 + Math.round(((i + 1) / recordings.length) * 18));
   }
-  const final = await finish(parts, job.options, path.join(workDir, "final.mp4"), workDir);
+  // End screen with the player's FACEIT level + CSHighlite ad. A failure here never fails the video.
+  if (job.outro) {
+    try {
+      const end = await endScreen(job.outro, job.options, path.join(workDir, "part-end.mp4"), workDir, video);
+      if (end) parts.push(end);
+    } catch (e) {
+      log(`end screen skipped: ${e.message}`);
+    }
+  }
+  const final = await finish(parts, job.options, path.join(workDir, "final.mp4"), workDir, video);
   const thumb = await thumbnail(final, path.join(workDir, "thumbnail.jpg"));
 
   report("ENCODING", 95);

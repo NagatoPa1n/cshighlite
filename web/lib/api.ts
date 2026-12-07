@@ -114,6 +114,7 @@ export const api = {
   matchHighlights: (id: string | number, mine: boolean) =>
     request<Highlight[]>(`/matches/${id}/highlights?mine=${mine}`),
   sync: () => request<{ status: string }>("/matches/sync", { method: "POST" }),
+  reparse: () => request<{ queued: number }>("/matches/reparse", { method: "POST" }),
   bestHighlights: () => request<Highlight[]>("/highlights?limit=100"),
 
   renderClips: (highlightIds: number[], options: RenderOptions) =>
@@ -121,6 +122,7 @@ export const api = {
   renderFragmovie: (highlightIds: number[], title: string, options: RenderOptions) =>
     request<Render>("/renders/fragmovie", { method: "POST", json: { highlightIds, title, options } }),
   render: (id: string) => request<Render>(`/renders/${id}`),
+  deleteRender: (id: string) => request<void>(`/renders/${id}`, { method: "DELETE" }),
   renders: () => request<Render[]>("/renders"),
   clips: () => request<Render[]>("/clips"),
 };

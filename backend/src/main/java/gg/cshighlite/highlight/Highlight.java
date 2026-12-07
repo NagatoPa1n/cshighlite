@@ -7,6 +7,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "highlights")
@@ -64,6 +66,73 @@ public class Highlight {
 
     @Column(name = "kill_count", nullable = false)
     private int killCount;
+
+    /** Tick windows the clip is cut from, e.g. "1200-1520,3400-3720". Null = one window, startTick to endTick. */
+    @Column(name = "clip_parts")
+    private String clipParts;
+
+    /** Ticks of the player's kills, e.g. "1520,1710,3650". Null for highlights found before this was stored. */
+    @Column(name = "kill_ticks")
+    private String killTicks;
+
+    /** Kill ticks in order; empty if unknown. */
+    public List<Integer> killTickList() {
+        List<Integer> out = new ArrayList<>();
+        if (killTicks != null && !killTicks.isBlank()) {
+            for (String t : killTicks.split(",")) {
+                if (!t.isBlank()) out.add(Integer.parseInt(t.trim()));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Takes everything the detector found from a newer scan of the same moment (same match,
+     * player and round), keeping this highlight's id so selections and links stay valid.
+     */
+    public void updateFrom(Highlight newer) {
+        playerName = newer.playerName;
+        startTick = newer.startTick;
+        endTick = newer.endTick;
+        type = newer.type;
+        label = newer.label;
+        title = newer.title;
+        detail = newer.detail;
+        score = newer.score;
+        voiceSlots = newer.voiceSlots;
+        killCount = newer.killCount;
+        clipParts = newer.clipParts;
+        killTicks = newer.killTicks;
+        killVictims = newer.killVictims;
+    }
+
+    /** In-game names of the killed players, one per line, matching killTicks. Null for older highlights. */
+    @Column(name = "kill_victims")
+    private String killVictims;
+
+    /** Victim names in kill order; empty if unknown. */
+    public List<String> killVictimList() {
+        if (killVictims == null || killVictims.isBlank()) return List.of();
+        return List.of(killVictims.split("\n", -1));
+    }
+
+    /** The clip's tick windows in play order: [start, end] pairs. */
+    public List<int[]> parts() {
+        List<int[]> out = new ArrayList<>();
+        if (clipParts != null && !clipParts.isBlank()) {
+            for (String p : clipParts.split(",")) {
+                String[] se = p.trim().split("-");
+                if (se.length == 2) out.add(new int[]{Integer.parseInt(se[0]), Integer.parseInt(se[1])});
+            }
+        }
+        if (out.isEmpty()) out.add(new int[]{startTick, endTick});
+        return out;
+    }
+
+    /** Length of the finished clip in seconds (only the cut windows). */
+    public double clipSeconds(int tickRate) {
+        return parts().stream().mapToInt(p -> p[1] - p[0]).sum() / (double) tickRate;
+    }
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();

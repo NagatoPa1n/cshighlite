@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import HighlightCard from "@/components/HighlightCard";
 import RenderOptionsForm, { DEFAULT_FRAGMOVIE_OPTIONS } from "@/components/RenderOptionsForm";
 import { api, ApiError } from "@/lib/api";
-import { duration, HIGHLIGHT_TONE } from "@/lib/format";
+import { duration } from "@/lib/format";
 import { FRAGMOVIE_MAX, loadFragmovie, saveFragmovie } from "@/lib/fragmovie";
 import type { Highlight, RenderOptions } from "@/lib/types";
 
@@ -61,12 +61,31 @@ export default function FragmoviePage() {
     }
   }
 
+  const canRender = timeline.length >= 2 && !submitting;
+  const styleName = options.style === "clean" ? "Clean" : "Hype";
+
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>Fragmovie builder</h1>
-          <p className="muted">Pick 2–{FRAGMOVIE_MAX} highlights, put them in order, and render one video.</p>
+      <div className="frag-head">
+        <div className="frag-head-left">
+          <h1>Fragmovie</h1>
+          <label className="sr-only" htmlFor="frag-title">Fragmovie title</label>
+          <input
+            id="frag-title"
+            className="frag-title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            maxLength={120}
+            placeholder="My fragmovie"
+          />
+        </div>
+        <div className="frag-head-right">
+          <span className="muted small">
+            {timeline.length}/{FRAGMOVIE_MAX} clips · {duration(total)}
+          </span>
+          <button className="btn" onClick={render} disabled={!canRender}>
+            {submitting ? "Starting…" : timeline.length < 2 ? "Add 2+ highlights" : "Render fragmovie"}
+          </button>
         </div>
       </div>
 
@@ -74,11 +93,9 @@ export default function FragmoviePage() {
       {error && <div className="alert alert-bad">{error}</div>}
 
       <div className="builder">
-        <section className="panel">
-          <div className="panel-head">
-            <h2>Your best highlights</h2>
-            <span className="muted small">{library?.length ?? 0}</span>
-          </div>
+        <section className="library" aria-label="Your highlights">
+          <h2>Your highlights</h2>
+          <span className="muted small">From all your matches, best first</span>
           {library === null && !error && <div className="spinner" />}
           {library?.length === 0 && (
             <p className="muted">
@@ -87,62 +104,86 @@ export default function FragmoviePage() {
             </p>
           )}
           <div className="hl-list">
-            {library?.map((h) => (
-              <HighlightCard
-                key={h.id}
-                highlight={h}
-                showMap
-                actions={
-                  <button
-                    className="btn btn-sm btn-ghost"
-                    onClick={() => add(h)}
-                    disabled={inTimeline.has(h.id) || timeline.length >= FRAGMOVIE_MAX}
-                  >
-                    {inTimeline.has(h.id) ? "Added" : "Add"}
-                  </button>
-                }
-              />
-            ))}
+            {library?.map((h) => {
+              const added = inTimeline.has(h.id);
+              return (
+                <HighlightCard
+                  key={h.id}
+                  highlight={h}
+                  showMap
+                  actions={
+                    <button
+                      className={added ? "add-btn added" : "add-btn"}
+                      onClick={() => (added ? update(timeline.filter((x) => x.id !== h.id)) : add(h))}
+                      disabled={!added && timeline.length >= FRAGMOVIE_MAX}
+                      aria-label={added ? "Remove from timeline" : "Add to timeline"}
+                    >
+                      {added ? "−" : "+"}
+                    </button>
+                  }
+                />
+              );
+            })}
           </div>
         </section>
 
-        <section className="panel timeline-panel">
-          <div className="panel-head">
-            <h2>Timeline</h2>
-            <span className="muted small">
-              {timeline.length}/{FRAGMOVIE_MAX} · {duration(total)}
+        <section className="frag-center">
+          <div className="frag-preview">
+            <span className="frag-preview-title">{title.trim() || "My fragmovie"}</span>
+            <span className="frag-preview-style">{styleName} style</span>
+            <span className="hl-tile-play" style={{ width: 76, height: 76 }} aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="#fff" /></svg>
             </span>
+            <span className="frag-preview-note">The video is made when you press Render</span>
           </div>
 
-          {timeline.length === 0 ? (
-            <p className="muted">Add highlights from the list, or select them on a match page.</p>
-          ) : (
-            <ol className="timeline">
-              {timeline.map((h, i) => (
-                <li key={h.id} className="timeline-item">
-                  <span className="timeline-n">{i + 1}</span>
-                  <span className={`tag tag-${HIGHLIGHT_TONE[h.type]}`}>{h.label}</span>
-                  <span className="timeline-title">{h.title}</span>
-                  <span className="timeline-actions">
-                    <button className="icon-btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">↑</button>
-                    <button className="icon-btn" onClick={() => move(i, 1)} disabled={i === timeline.length - 1} aria-label="Move down">↓</button>
-                    <button className="icon-btn" onClick={() => update(timeline.filter((x) => x.id !== h.id))} aria-label="Remove">✕</button>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-
-          <label className="field">
-            <span className="field-label">Title</span>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="My fragmovie" />
-          </label>
-          <RenderOptionsForm value={options} onChange={setOptions} fragmovie />
-
-          <button className="btn btn-lg btn-block" onClick={render} disabled={timeline.length < 2 || submitting}>
-            {submitting ? "Starting…" : timeline.length < 2 ? "Add at least 2 highlights" : "Render fragmovie"}
-          </button>
+          <div className="timeline-box">
+            <div className="panel-head">
+              <h2>Timeline</h2>
+              <span className="muted small">Use the arrows to change the order</span>
+            </div>
+            {timeline.length === 0 ? (
+              <p className="muted">Add highlights with + on the left, or select them on a match page.</p>
+            ) : (
+              <ol className="timeline">
+                <li className="timeline-cap" aria-hidden="true">Intro</li>
+                {timeline.map((h, i) => (
+                  <li
+                    key={h.id}
+                    className={h.type === "ACE" ? "timeline-item ace" : "timeline-item"}
+                    style={{ flex: `${Math.max(h.seconds, 1)} 0 ${Math.max(110, h.seconds * 6)}px` }}
+                  >
+                    <span className="timeline-top">
+                      <span className="tag">{h.label}</span>
+                      <span className="timeline-len">{duration(h.seconds)}</span>
+                    </span>
+                    <span className="timeline-title" title={h.title}>{h.title}</span>
+                    <span className="timeline-actions">
+                      <button className="icon-btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move earlier">‹</button>
+                      <button className="icon-btn" onClick={() => move(i, 1)} disabled={i === timeline.length - 1} aria-label="Move later">›</button>
+                      <button className="icon-btn" onClick={() => update(timeline.filter((x) => x.id !== h.id))} aria-label="Remove">✕</button>
+                    </span>
+                  </li>
+                ))}
+                <li className="timeline-cap" aria-hidden="true">Outro</li>
+              </ol>
+            )}
+            {options.music && options.music !== "none" && (
+              <div className="music-bar">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF5A00" strokeWidth="2" aria-hidden="true">
+                  <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
+                </svg>
+                Music: {options.music.replace("track-", "Track ")}
+              </div>
+            )}
+          </div>
         </section>
+
+        <aside className="panel" aria-label="Style">
+          <h2>Style</h2>
+          <RenderOptionsForm value={options} onChange={setOptions} fragmovie />
+          <p className="panel-note">Ends with your FACEIT level and the CSHighlite end screen.</p>
+        </aside>
       </div>
     </>
   );

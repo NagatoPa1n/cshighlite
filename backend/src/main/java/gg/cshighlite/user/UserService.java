@@ -33,14 +33,7 @@ public class UserService {
 
         try {
             JsonNode player = faceit.getPlayer(faceitId);
-            if (player != null) {
-                user.setNickname(player.path("nickname").asText(nickname));
-                user.setAvatarUrl(player.path("avatar").asText(null));
-                String steamId = player.path("games").path("cs2").path("game_player_id").asText(null);
-                if (steamId != null && !steamId.isBlank()) {
-                    user.setSteamId(steamId);
-                }
-            }
+            user.applyFaceitPlayer(player); // nickname, avatar, Steam ID, FACEIT level and ELO
         } catch (Exception e) {
             log.warn("Could not load FACEIT player {}: {}", faceitId, e.getMessage());
         }

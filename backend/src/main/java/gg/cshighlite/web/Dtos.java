@@ -9,8 +9,12 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /** JSON shapes the website uses. */
 public final class Dtos {
@@ -31,7 +35,12 @@ public final class Dtos {
                            Instant finishedAt, String status, String error,
                            int myHighlights, List<String> myTags) {
         public static MatchDto of(Match m, List<Highlight> mine, String mapImageUrl) {
-            List<String> tags = mine.stream().limit(3).map(Highlight::getLabel).toList();
+            // Up to 3 different tags in highlight order; repeats are counted: "3K ×2", not "3K", "3K".
+            Map<String, Long> counts = mine.stream().map(Highlight::getLabel).filter(Objects::nonNull)
+                    .collect(Collectors.groupingBy(l -> l, LinkedHashMap::new, Collectors.counting()));
+            List<String> tags = counts.entrySet().stream().limit(3)
+                    .map(e -> e.getValue() > 1 ? e.getKey() + " ×" + e.getValue() : e.getKey())
+                    .toList();
             return new MatchDto(m.getId(), m.getFaceitMatchId(), m.getMapName(), mapImageUrl, m.getScore1(), m.getScore2(),
                     m.getFinishedAt(), m.getStatus().name(), m.getError(), mine.size(), tags);
         }
@@ -42,7 +51,7 @@ public final class Dtos {
                                int score, int killCount, double seconds) {
         public static HighlightDto of(Highlight h, int tickRate) {
             Match m = h.getMatch();
-            double secs = (h.getEndTick() - h.getStartTick()) / (double) tickRate;
+            double secs = h.clipSeconds(tickRate);
             return new HighlightDto(h.getId(), m.getId(), m.getMapName(), h.getSteamId(), h.getPlayerName(),
                     h.getRound(), h.getType().name(), h.getLabel(), h.getTitle(), h.getDetail(),
                     h.getScore(), h.getKillCount(), Math.round(secs * 10) / 10.0);
@@ -55,11 +64,17 @@ public final class Dtos {
                                          @Size(max = 120) String title, JsonNode options) {}
 
     public record RenderDto(UUID id, String kind, String title, String status, int progress, String error,
-                            List<Long> highlightIds, String videoUrl, String thumbnailUrl,
-                            Instant createdAt) {
-        public static RenderDto of(RenderJob j, String videoUrl, String thumbnailUrl) {
+                            List<Long> highlightIds, String videoUrl, String downloadUrl,
+                            String thumbnailUrl, Instant createdAt) {
+        /** Without links: for jobs that aren't finished or lists that don't show videos. */
+        public static RenderDto of(RenderJob j) {
+            return of(j, null, null, null);
+        }
+
+        public static RenderDto of(RenderJob j, String videoUrl, String downloadUrl, String thumbnailUrl) {
             return new RenderDto(j.getId(), j.getKind().name(), j.getTitle(), j.getStatus().name(),
-                    j.getProgress(), j.getError(), j.highlightIdList(), videoUrl, thumbnailUrl, j.getCreatedAt());
+                    j.getProgress(), j.getError(), j.highlightIdList(), videoUrl, downloadUrl, thumbnailUrl,
+                    j.getCreatedAt());
         }
     }
 }

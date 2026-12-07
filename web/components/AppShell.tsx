@@ -4,8 +4,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { timeAgo } from "@/lib/format";
 import type { Me } from "@/lib/types";
-import Logo from "./Logo";
+import { LogoMark } from "./Logo";
 
 interface MeContextValue {
   me: Me;
@@ -21,12 +22,20 @@ export function useMe(): MeContextValue {
 }
 
 const NAV = [
-  { href: "/matches", label: "Matches" },
-  { href: "/fragmovie", label: "Fragmovie" },
-  { href: "/clips", label: "My clips" },
+  { href: "/matches", label: "Matches", icon: <path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z" /> },
+  {
+    href: "/clips",
+    label: "Clips",
+    icon: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M10 9l5 3-5 3z" /></>,
+  },
+  {
+    href: "/fragmovie",
+    label: "Fragmovie",
+    icon: <><rect x="2" y="4" width="20" height="16" rx="2" /><path d="M2 9h20M7 4v5M12 4v5M17 4v5" /></>,
+  },
 ];
 
-/** Frame for signed-in pages: loads the player, sends signed-out visitors to /signin. */
+/** Frame for signed-in pages: icon sidebar + top bar. Loads the player, sends signed-out visitors to /signin. */
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -70,37 +79,52 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const isActive = (href: string) =>
+    pathname.startsWith(href) || (href === "/clips" && pathname.startsWith("/renders"));
+
   return (
     <MeContext.Provider value={{ me, setMe }}>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <Link href="/matches" className="brand"><Logo /></Link>
-          <nav className="nav">
-            {NAV.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={pathname.startsWith(item.href) ? "nav-link active" : "nav-link"}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-          <div className="user">
-            {me.avatarUrl ? (
-              <img className="avatar" src={me.avatarUrl} alt="" />
-            ) : (
-              <span className="avatar avatar-fallback">{me.nickname.charAt(0).toUpperCase()}</span>
-            )}
-            <span className="user-name">{me.nickname}</span>
-            {me.plan === "PRO" && <span className="plan">PRO</span>}
-            <button className="btn btn-ghost btn-sm" onClick={signOut} disabled={signingOut}>
-              Sign out
-            </button>
-          </div>
+      <div className="app">
+        <nav className="sidebar" aria-label="Main">
+          <Link href="/matches" className="sidebar-logo" aria-label="CSHighlite home"><LogoMark /></Link>
+          {NAV.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={isActive(item.href) ? "side-link active" : "side-link"}
+              aria-current={isActive(item.href) ? "page" : undefined}
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" strokeWidth="2" aria-hidden="true">
+                {item.icon}
+              </svg>
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="app-main">
+          <header className="app-topbar">
+            <span className="sync-status">
+              <span className={me.autoImport ? "sync-dot" : "sync-dot off"} aria-hidden="true" />
+              {me.autoImport ? "Auto-import on" : "Auto-import off"}
+              {me.lastSyncedAt ? ` · synced with FACEIT ${timeAgo(me.lastSyncedAt)}` : " · not synced yet"}
+            </span>
+            <div className="user">
+              {me.avatarUrl ? (
+                <img className="avatar" src={me.avatarUrl} alt="" />
+              ) : (
+                <span className="avatar avatar-fallback">{me.nickname.charAt(0).toUpperCase()}</span>
+              )}
+              <span className="user-name">{me.nickname}</span>
+              {me.plan === "PRO" && <span className="plan">PRO</span>}
+              <button className="btn btn-ghost btn-sm" onClick={signOut} disabled={signingOut}>
+                Sign out
+              </button>
+            </div>
+          </header>
+          <main className="page">{children}</main>
         </div>
-      </header>
-      <main className="page">{children}</main>
+      </div>
     </MeContext.Provider>
   );
 }

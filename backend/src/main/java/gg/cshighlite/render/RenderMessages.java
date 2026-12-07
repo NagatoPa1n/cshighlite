@@ -21,7 +21,22 @@ public final class RenderMessages {
             JsonNode options,       // format, camera, music, transitions, slowMotion, hideHud...
             List<Segment> segments, // in play order
             String videoUploadUrl,  // presigned PUT for the finished MP4
-            String thumbnailUploadUrl) {}
+            String thumbnailUploadUrl,
+            Outro outro) {}         // end screen added after the last clip; null = none
+
+    /**
+     * End screen shown for {@code seconds} after the clip: the player's FACEIT level and ELO,
+     * then the CSHighlite ad. Drawn by render-worker/endscreen/endscreen.html.
+     */
+    public record Outro(
+            int seconds,
+            String nickname,
+            Integer level,      // 1-10, null if unknown
+            Integer elo,        // null if unknown
+            String levelColor,  // ring and number color for this level
+            String clipLine,    // e.g. "ACE · Mirage · Round 14"
+            String siteUrl,
+            String accentColor) {}
 
     /** One highlight to record from one demo. */
     public record Segment(
@@ -35,7 +50,10 @@ public final class RenderMessages {
             int round,
             int startTick,
             int endTick,
-            String label) {}
+            String label,
+            List<List<Integer>> parts,  // [start, end] tick windows to record and join; null = startTick-endTick
+            List<Integer> killTicks,    // ticks of the player's kills, for slow motion; null = unknown
+            List<String> killVictims) {} // in-game names of the killed players, same order; null = unknown
 
     /** status: RECORDING, ENCODING, DONE or FAILED; progress 0-100. */
     public record RenderEvent(UUID jobId, String status, int progress, String error) {}

@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import ClipActions from "@/components/ClipActions";
+import DeleteClipButton from "@/components/DeleteClipButton";
 import StatusBadge from "@/components/StatusBadge";
 import { api } from "@/lib/api";
 import { RENDER_FINISHED, RENDER_STATUS, timeAgo } from "@/lib/format";
@@ -27,6 +29,11 @@ export default function ClipsPage() {
     return () => clearInterval(t);
   }, []);
 
+  function removeFromList(id: string) {
+    setClips((list) => list?.filter((r) => r.id !== id) ?? null);
+    setFailed((list) => list.filter((r) => r.id !== id));
+  }
+
   return (
     <>
       <div className="page-head">
@@ -34,7 +41,7 @@ export default function ClipsPage() {
           <h1>My clips</h1>
           <p className="muted">Your finished videos, newest first.</p>
         </div>
-        <Link href="/fragmovie" className="btn btn-ghost">Build a fragmovie</Link>
+        <Link href="/fragmovie" className="btn btn-sm">Build a fragmovie</Link>
       </div>
 
       {error && <div className="alert alert-bad">{error}</div>}
@@ -68,14 +75,30 @@ export default function ClipsPage() {
       {clips && clips.length > 0 && (
         <div className="clip-grid">
           {clips.map((c) => (
-            <Link key={c.id} href={`/renders/${c.id}`} className="clip-card">
-              <span className="clip-thumb">
-                {c.thumbnailUrl ? <img src={c.thumbnailUrl} alt="" /> : <span className="play">▶</span>}
-                <span className="clip-kind">{c.kind === "FRAGMOVIE" ? "Fragmovie" : "Clip"}</span>
-              </span>
-              <span className="clip-title">{c.title || "Untitled"}</span>
-              <span className="muted small">{timeAgo(c.createdAt)}</span>
-            </Link>
+            <div key={c.id} className="clip-card">
+              <div className="clip-card-corner">
+                <DeleteClipButton render={c} icon onDeleted={() => removeFromList(c.id)} />
+              </div>
+              <Link href={`/renders/${c.id}`} className="clip-card-link">
+                <span className="clip-thumb">
+                  {c.thumbnailUrl ? (
+                    <img src={c.thumbnailUrl} alt="" />
+                  ) : (
+                    <span className="play" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="#fff" /></svg>
+                    </span>
+                  )}
+                  <span className="clip-kind">{c.kind === "FRAGMOVIE" ? "Fragmovie" : "Clip"}</span>
+                </span>
+                <span className="clip-card-body">
+                  <span className="clip-title">{c.title || "Untitled"}</span>
+                  <span className="muted small">{timeAgo(c.createdAt)}</span>
+                </span>
+              </Link>
+              <div className="clip-card-actions">
+                <ClipActions render={c} compact />
+              </div>
+            </div>
           ))}
         </div>
       )}
@@ -86,12 +109,15 @@ export default function ClipsPage() {
           <p className="muted small">These didn&apos;t finish. Render the highlights again from their match page.</p>
           <div className="render-list">
             {failed.map((r) => (
-              <Link key={r.id} href={`/renders/${r.id}`} className="render-row" title={r.error ?? undefined}>
-                <span className="render-kind">{r.kind === "FRAGMOVIE" ? "Fragmovie" : "Clip"}</span>
-                <span className="render-title">{r.title || "Untitled"}</span>
-                <span className="muted small">{timeAgo(r.createdAt)}</span>
-                <StatusBadge {...RENDER_STATUS[r.status]} />
-              </Link>
+              <div key={r.id} className="render-row-wrap">
+                <Link href={`/renders/${r.id}`} className="render-row" title={r.error ?? undefined}>
+                  <span className="render-kind">{r.kind === "FRAGMOVIE" ? "Fragmovie" : "Clip"}</span>
+                  <span className="render-title">{r.title || "Untitled"}</span>
+                  <span className="muted small">{timeAgo(r.createdAt)}</span>
+                  <StatusBadge {...RENDER_STATUS[r.status]} />
+                </Link>
+                <DeleteClipButton render={r} icon onDeleted={() => removeFromList(r.id)} />
+              </div>
             ))}
           </div>
         </section>

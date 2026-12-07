@@ -8,8 +8,10 @@ import gg.cshighlite.config.RabbitConfig;
 import gg.cshighlite.highlight.Highlight;
 import gg.cshighlite.highlight.HighlightRepository;
 import gg.cshighlite.match.Match;
+import gg.cshighlite.match.MatchImportService;
 import gg.cshighlite.match.MatchRepository;
 import gg.cshighlite.render.RenderMessages.RenderEvent;
+import gg.cshighlite.render.RenderMessages.Outro;
 import gg.cshighlite.render.RenderMessages.RenderJobMessage;
 import gg.cshighlite.render.RenderMessages.Segment;
 import gg.cshighlite.storage.StorageService;
@@ -42,6 +44,7 @@ public class RenderService {
     private final RenderJobRepository jobs;
     private final HighlightRepository highlights;
     private final MatchRepository matches;
+    private final MatchImportService importer;
     private final StorageService storage;
     private final RabbitTemplate rabbit;
     private final SseHub sse;
@@ -56,6 +59,7 @@ public class RenderService {
         }
         checkDailyLimit(user, highlightIds.size());
         List<Highlight> list = loadOwned(user, highlightIds);
+        checkCamera(list, options);
         List<RenderJob> created = new ArrayList<>();
         for (Highlight h : list) {
             RenderJob job = newJob(user, RenderJob.Kind.CLIP, h.getTitle(), List.of(h), options);
@@ -78,16 +82,46 @@ public class RenderService {
         }
         checkDailyLimit(user, 1);
         List<Highlight> list = loadOwned(user, highlightIds);
+        checkCamera(list, options);
         String name = (title == null || title.isBlank()) ? "My fragmovie" : title.trim();
         return newJob(user, RenderJob.Kind.FRAGMOVIE, name, list, options);
     }
 
     public RenderJob get(User user, UUID id) {
         RenderJob job = jobs.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!job.getUser().getId().equals(user.getId())) {
+        if (!job.getUser().getId().equals(user.getId()) || job.getDeletedAt() != null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         return job;
+    }
+
+    /**
+     * Deletes one of the user's videos: the MP4 and thumbnail are removed from storage and the job
+     * is hidden everywhere. The row stays (marked deleted) so it still counts toward the daily limit.
+     * Not while it's still rendering, because the worker would upload the video afterwards.
+     */
+    @Transactional
+    public void delete(User user, UUID id) {
+        RenderJob job = get(user, id);
+        if (job.getStatus() != RenderJob.Status.DONE && job.getStatus() != RenderJob.Status.FAILED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This video is still rendering. Delete it once it's done.");
+        }
+        for (String key : new String[]{job.getVideoKey(), job.getThumbnailKey()}) {
+            if (key == null) continue;
+            try {
+                storage.delete(key);
+            } catch (Exception e) {
+                // The job is still removed; a leftover file only takes space.
+                log.warn("Could not delete {} from storage: {}", key, e.getMessage());
+            }
+        }
+        job.setVideoKey(null);
+        job.setThumbnailKey(null);
+        job.setDeletedAt(Instant.now());
+        job.setUpdatedAt(Instant.now());
+        jobs.save(job);
+        log.info("User {} deleted render {}", user.getId(), id);
     }
 
     /** Progress updates from render workers. */
@@ -129,11 +163,76 @@ public class RenderService {
         return job.getVideoKey() == null ? null : storage.publicGetUrl(job.getVideoKey(), Duration.ofHours(6));
     }
 
+    /** Same video, but the browser saves it as "<title>.mp4" instead of playing it. */
+    public String downloadUrl(RenderJob job) {
+        if (job.getVideoKey() == null) return null;
+        String title = job.getTitle() == null || job.getTitle().isBlank() ? "cshighlite-clip" : job.getTitle().trim();
+        return storage.publicDownloadUrl(job.getVideoKey(), Duration.ofHours(6), title + ".mp4");
+    }
+
     public String thumbnailUrl(RenderJob job) {
         return job.getThumbnailKey() == null ? null : storage.publicGetUrl(job.getThumbnailKey(), Duration.ofHours(6));
     }
 
     // --- helpers ---
+
+    /**
+     * The enemy cameras need the victims' names, which highlights found before they were stored
+     * don't have. Say so instead of quietly rendering the player's POV.
+     */
+    private void checkCamera(List<Highlight> list, JsonNode options) {
+        String camera = options == null ? "pov" : options.path("camera").asText("pov");
+        if (!"enemy".equals(camera) && !"killcam".equals(camera)) return;
+        // Highlights without kills (e.g. a clutch won on the bomb) have no victims and use the player's POV.
+        List<Highlight> missing = list.stream().filter(h -> h.getKillCount() > 0 && h.getKillVictims() == null).toList();
+        if (missing.isEmpty()) return;
+        // Re-scan their matches now (does nothing if one is already being scanned). The re-scan keeps
+        // the highlight ids, so the same selection works once it's done.
+        boolean started = false;
+        for (Long matchId : missing.stream().map(h -> h.getMatch().getId()).distinct().toList()) {
+            started |= importer.reparse(matchId);
+        }
+        boolean scanning = started || missing.stream().anyMatch(h -> h.getMatch().getStatus() == Match.Status.PARSING);
+        throw new ResponseStatusException(HttpStatus.CONFLICT, scanning
+                ? "This match is being updated for Enemy POV. It takes about a minute: press Render again then."
+                : "Enemy POV isn't available for this match because its demo is no longer stored. Pick My POV.");
+    }
+
+    /** End screen: the player's FACEIT level and ELO, then the CSHighlite ad. Null = no end screen. */
+    private Outro outro(User user, RenderJob.Kind kind, String title, List<Highlight> list, JsonNode options) {
+        if (props.render() == null || props.render().outroSeconds() <= 0) return null;
+        boolean wantsHidden = options != null && options.path("hideOutro").asBoolean(false);
+        if (wantsHidden && user.getPlan() == User.Plan.PRO && props.render().proCanHideOutro()) {
+            return null;
+        }
+        String clipLine;
+        if (kind == RenderJob.Kind.FRAGMOVIE || list.isEmpty()) {
+            clipLine = title;
+        } else {
+            Highlight h = list.get(0);
+            clipLine = h.getLabel() + " · " + prettyMap(h.getMatch().getMapName()) + " · Round " + h.getRound();
+        }
+        return new Outro(props.render().outroSeconds(), user.getNickname(), user.getFaceitLevel(),
+                user.getFaceitElo(), levelColor(user.getFaceitLevel()), clipLine,
+                props.render().siteUrl(), "#FF5A00");
+    }
+
+    /** Same colors as the end screen design: gray 1, green 2-3, yellow 4-7, orange 8-9, red 10. */
+    static String levelColor(Integer level) {
+        if (level == null) return "#D9D9D9";
+        if (level >= 10) return "#FE3A1F";
+        if (level >= 8) return "#FF7A1A";
+        if (level >= 4) return "#FFC800";
+        if (level >= 2) return "#3BD45F";
+        return "#D9D9D9";
+    }
+
+    /** "de_mirage" -> "Mirage". */
+    static String prettyMap(String map) {
+        if (map == null || map.isBlank()) return "Unknown map";
+        String m = map.startsWith("de_") ? map.substring(3) : map;
+        return Character.toUpperCase(m.charAt(0)) + m.substring(1);
+    }
 
     private RenderJob newJob(User user, RenderJob.Kind kind, String title, List<Highlight> list, JsonNode options) {
         RenderJob job = new RenderJob();
@@ -151,11 +250,16 @@ public class RenderService {
                     storage.internalGetUrl(m.getDemoKey(), Duration.ofHours(12)),
                     m.getMapName(), h.getSteamId(), h.getPlayerName(), slots(h.getVoiceSlots()),
                     h.getRound(), h.getStartTick(), h.getEndTick(),
-                    h.getLabel()));
+                    h.getLabel(),
+                    h.getClipParts() == null ? null
+                            : h.parts().stream().map(p -> List.of(p[0], p[1])).toList(),
+                    h.getKillTicks() == null ? null : h.killTickList(),
+                    h.getKillVictims() == null ? null : h.killVictimList()));
         }
         RenderJobMessage msg = new RenderJobMessage(job.getId(), kind.name(), title, options, segments,
                 storage.internalPutUrl(videoKey(job.getId()), Duration.ofHours(12)),
-                storage.internalPutUrl(thumbnailKey(job.getId()), Duration.ofHours(12)));
+                storage.internalPutUrl(thumbnailKey(job.getId()), Duration.ofHours(12)),
+                outro(user, kind, title, list, options));
 
         // Send to the workers only once the job is saved.
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

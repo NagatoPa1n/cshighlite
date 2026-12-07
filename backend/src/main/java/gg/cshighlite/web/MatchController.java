@@ -59,6 +59,17 @@ public class MatchController {
         return Map.of("status", "started");
     }
 
+    /** Parses all of the player's stored demos again, so new highlight rules apply to old matches. */
+    @PostMapping("/matches/reparse")
+    public Map<String, Integer> reparseAll(@AuthenticationPrincipal OAuth2User principal) {
+        User user = userService.current(principal);
+        int queued = 0;
+        for (Match m : matches.findForUser(user.getId(), PageRequest.of(0, 100))) {
+            if (importer.reparse(m.getId())) queued++;
+        }
+        return Map.of("queued", queued);
+    }
+
     /** Fallback while FACEIT Downloads API access is pending: upload a .dem file. */
     @PostMapping("/matches/upload")
     public Map<String, Long> upload(@AuthenticationPrincipal OAuth2User principal,

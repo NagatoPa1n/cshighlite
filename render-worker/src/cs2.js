@@ -8,9 +8,33 @@ import { log } from "./log.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Whether any cs2.exe is running. tasklist occasionally fails on a busy machine (WMI hiccups,
+ * nonzero exit with no output), so it is retried, then PowerShell is asked instead. If every way
+ * fails this returns false rather than failing the render: starting CS2 or connecting to its
+ * console will report a real problem anyway.
+ */
 export async function isCs2Running() {
-  const { stdout } = await promisify(execFile)("tasklist", ["/FI", "IMAGENAME eq cs2.exe", "/NH"]);
-  return stdout.toLowerCase().includes("cs2.exe");
+  const exec = promisify(execFile);
+  let lastError = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const { stdout } = await exec("tasklist", ["/FI", "IMAGENAME eq cs2.exe", "/NH"], { windowsHide: true, timeout: 15000 });
+      return stdout.toLowerCase().includes("cs2.exe");
+    } catch (e) {
+      lastError = e;
+      await sleep(1000 * attempt);
+    }
+  }
+  try {
+    const { stdout } = await exec("powershell", [
+      "-NoProfile", "-Command", "if (Get-Process cs2 -ErrorAction SilentlyContinue) { 'yes' } else { 'no' }",
+    ], { windowsHide: true, timeout: 20000 });
+    return stdout.trim() === "yes";
+  } catch (e) {
+    log(`could not check whether CS2 is running (tasklist: ${lastError?.message?.split("\n")[0]}; powershell: ${e.message.split("\n")[0]}); assuming it is not`);
+    return false;
+  }
 }
 
 /**
@@ -29,7 +53,8 @@ export class Cs2 {
     this.waiters = [];
   }
 
-  async start() {
+  /** Starts CS2 through HLAE in a borderless window of width x height (the recording size). */
+  async start(width = config.width, height = config.height) {
     if (await isCs2Running()) {
       throw new Error("CS2 is already running on the render machine. Close it so the worker can start its own.");
     }
@@ -42,7 +67,7 @@ export class Cs2 {
     // -insecure keeps VAC off: HLAE must never be used on VAC-secured servers.
     const cs2Args = [
       "-steam", "-insecure", "-novid", "-console", "-window", "-noborder",
-      "-w", String(config.width), "-h", String(config.height),
+      "-w", String(width), "-h", String(height),
       "-netconport", String(config.netconPort),
       "+sv_lan", "1",
     ].join(" ");
@@ -83,7 +108,16 @@ export class Cs2 {
         this.socket = socket;
         socket.setEncoding("utf8");
         socket.on("data", (chunk) => this.onData(chunk));
-        socket.on("close", () => { this.socket = null; });
+        socket.on("close", () => {
+          this.socket = null;
+          // CS2 exited or crashed: fail everything still waiting for output now instead of at its timeout.
+          const waiting = this.waiters;
+          this.waiters = [];
+          for (const w of waiting) {
+            clearTimeout(w.timer);
+            w.reject(new Error("Lost connection to the CS2 console: CS2 closed or crashed (see cs2-console.log)"));
+          }
+        });
         resolve();
       });
       socket.once("error", reject);
@@ -113,14 +147,23 @@ export class Cs2 {
   /** Resolves when the console prints something matching the pattern (after this call, or ever if includePast). */
   waitForOutput(pattern, timeoutMs, includePast = false) {
     if (includePast && pattern.test(this.buffer)) return Promise.resolve();
-    return new Promise((resolve, reject) => {
-      const w = { pattern, from: this.received, resolve, timer: null };
+    const promise = new Promise((resolve, reject) => {
+      if (!this.socket) {
+        reject(new Error("Lost connection to the CS2 console"));
+        return;
+      }
+      const w = { pattern, from: this.received, resolve, reject, timer: null };
       w.timer = setTimeout(() => {
         this.waiters = this.waiters.filter((x) => x !== w);
         reject(new Error(`Timed out waiting for CS2 (${pattern})`));
       }, timeoutMs);
       this.waiters.push(w);
     });
+    // A wait can be left behind when the command after it fails (e.g. send() throws because CS2
+    // crashed). Its later rejection must not count as unhandled: that would kill the whole worker.
+    // Callers that await the promise still get the error.
+    promise.catch(() => {});
+    return promise;
   }
 
   /** Sends a command followed by an echo marker and waits for the marker, so commands run in order. */

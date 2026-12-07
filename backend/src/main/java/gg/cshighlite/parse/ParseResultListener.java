@@ -13,7 +13,10 @@ import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Receives parsed demos from the Go parser and stores the detected highlights. */
 @Slf4j
@@ -40,11 +43,25 @@ public class ParseResultListener {
         }
 
         List<Highlight> found = detector.detect(msg.result());
-        highlights.deleteByMatchId(match.getId());
-        for (Highlight h : found) {
-            h.setMatch(match);
+        // A re-scan updates the highlights it finds again (same player and round) in place, so their
+        // ids stay the same; it adds new ones and removes ones the current rules no longer pick.
+        Map<String, Highlight> existing = new HashMap<>();
+        for (Highlight h : highlights.findByMatchIdOrderByScoreDesc(match.getId())) {
+            existing.put(key(h), h);
         }
-        highlights.saveAll(found);
+        List<Highlight> keep = new ArrayList<>();
+        for (Highlight h : found) {
+            Highlight old = existing.remove(key(h));
+            if (old != null) {
+                old.updateFrom(h);
+                keep.add(old);
+            } else {
+                h.setMatch(match);
+                keep.add(h);
+            }
+        }
+        highlights.deleteAll(existing.values());
+        highlights.saveAll(keep);
 
         if (match.getMapName() == null && msg.result().mapName() != null && !msg.result().mapName().isBlank()) {
             match.setMapName(msg.result().mapName());
@@ -52,5 +69,9 @@ public class ParseResultListener {
         match.setStatus(Match.Status.READY);
         match.setError(null);
         log.info("Match {}: {} highlights", match.getFaceitMatchId(), found.size());
+    }
+
+    private static String key(Highlight h) {
+        return h.getSteamId() + ":" + h.getRound();
     }
 }

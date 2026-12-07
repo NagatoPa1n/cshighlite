@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CSHighlite end screen</title>
+<!--
+  Video end screen. The render worker opens this page in headless Edge/Chrome with the player's
+  data in the URL hash (JSON), takes a screenshot at 1920x1080 or 1080x1920, and turns it into
+  the last seconds of the video. Same layout as EndCardWide / EndCardTall on the design canvas.
+  Open it in a browser to preview: endscreen.html#{"nickname":"k1ller_uz","level":10,"elo":2450}
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: #121212; }
+  body { font-family: Barlow, "Segoe UI", Arial, sans-serif; color: #E6E6E6; }
+  .cond { font-family: "Barlow Condensed", "Arial Narrow", "Segoe UI", Arial, sans-serif; font-weight: 700; }
+  .card { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          overflow: hidden; background: radial-gradient(circle at 50% 30%, #2A1A0C 0%, #121212 60%); }
+  .wide { width: 1920px; height: 1080px; padding: 96px; gap: 72px; }
+  .tall { width: 1080px; height: 1920px; padding: 120px 80px; gap: 80px; text-align: center; }
+  .player { display: flex; align-items: center; gap: 72px; }
+  .tall .player { flex-direction: column; gap: 28px; }
+  .ring { position: relative; flex-shrink: 0; }
+  .ring .inner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring .num { line-height: 1; }
+  .ring .lbl { font-weight: 700; letter-spacing: .16em; color: #A3A3A3; }
+  .info { display: flex; flex-direction: column; gap: 14px; }
+  .tall .info { align-items: center; gap: 24px; }
+  .clip { font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+  .nick { line-height: 1; color: #fff; }
+  .lvl { font-weight: 600; color: #D4D4D4; }
+  .rule { background: #333; }
+  .ad { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  .brand { display: flex; align-items: center; gap: 18px; }
+  .with { color: #A3A3A3; }
+  .tag { color: #D4D4D4; }
+  .url { font-weight: 700; }
+  /* sizes */
+  .wide .ring { width: 320px; height: 320px; } .wide .num { font-size: 150px; } .wide .lbl { font-size: 30px; }
+  .wide .clip { font-size: 30px; } .wide .nick { font-size: 120px; } .wide .lvl { font-size: 46px; }
+  .wide .rule { width: 760px; height: 2px; } .wide .with { font-size: 34px; } .wide .name { font-size: 66px; }
+  .wide .tag { font-size: 38px; } .wide .url { font-size: 42px; }
+  .tall .ring { width: 420px; height: 420px; } .tall .num { font-size: 200px; } .tall .lbl { font-size: 38px; }
+  .tall .clip { font-size: 36px; } .tall .nick { font-size: 130px; } .tall .lvl { font-size: 52px; }
+  .tall .rule { width: 600px; height: 3px; } .tall .with { font-size: 38px; } .tall .name { font-size: 88px; }
+  .tall .tag { font-size: 42px; } .tall .url { font-size: 44px; }
+  .tall .ad { gap: 24px; }
+  .tall .brand { flex-direction: row; }
+</style>
+</head>
+<body>
+<div id="card" class="card wide">
+  <div class="player">
+    <div class="ring" id="ring">
+      <svg id="ringSvg" aria-hidden="true"></svg>
+      <div class="inner"><span class="num cond" id="level"></span><span class="lbl">LEVEL</span></div>
+    </div>
+    <div class="info">
+      <span class="clip" id="clip"></span>
+      <span class="nick cond" id="nick"></span>
+      <span class="lvl" id="lvlLine"></span>
+    </div>
+  </div>
+  <div class="rule"></div>
+  <div class="ad">
+    <div class="brand">
+      <span class="with">Clipped with</span>
+      <svg id="logo" viewBox="0 0 28 28" aria-hidden="true"><path id="logoHex" d="M14 2l11 6.5v11L14 26 3 19.5v-11z"/><path d="M11.5 9.5l7 4.5-7 4.5z" fill="#0D0D0D"/></svg>
+      <span class="name cond">CSHighlite</span>
+    </div>
+    <span class="tag">Get your FACEIT highlights automatically</span>
+    <span class="url" id="url"></span>
+  </div>
+</div>
+<script>
+  // Data from the URL hash, e.g. #{"nickname":"k1ller_uz","level":10,"elo":2450,"vertical":false}
+  let d = {};
+  try { d = JSON.parse(decodeURIComponent(location.hash.slice(1)) || "{}"); } catch (e) { d = {}; }
+
+  const vertical = !!d.vertical;
+  const level = Number.isFinite(+d.level) && +d.level >= 1 ? Math.min(10, Math.round(+d.level)) : null;
+  const color = d.levelColor || (level == null ? "#D9D9D9" : level >= 10 ? "#FE3A1F" : level >= 8 ? "#FF7A1A"
+    : level >= 4 ? "#FFC800" : level >= 2 ? "#3BD45F" : "#D9D9D9");
+  const accent = d.accentColor || "#FF5A00";
+  const elo = Number.isFinite(+d.elo) && d.elo !== null ? Number(d.elo).toLocaleString("en-US") : null;
+
+  const card = document.getElementById("card");
+  card.className = "card " + (vertical ? "tall" : "wide");
+
+  // Level ring, filled to level/10
+  const size = vertical ? 420 : 320, r = vertical ? 184 : 140, sw = vertical ? 28 : 22;
+  const c = 2 * Math.PI * r, fill = level == null ? 0 : c * level / 10;
+  document.getElementById("ringSvg").outerHTML =
+    `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">
+       <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#2A2A2A" stroke-width="${sw}"/>
+       <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${sw}"
+               stroke-linecap="round" stroke-dasharray="${fill.toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>
+     </svg>`;
+
+  const set = (id, text) => { document.getElementById(id).textContent = text; };
+  set("level", level == null ? "?" : String(level));
+  document.getElementById("level").style.color = color;
+  set("nick", d.nickname || "Player");
+  set("lvlLine", level == null ? "FACEIT player" : `FACEIT Level ${level}${elo ? " · " + elo + " ELO" : ""}`);
+  set("clip", d.clipLine || "");
+  document.getElementById("clip").style.color = accent;
+  set("url", d.siteUrl || "nagatopa1n.github.io/cshighlite");
+  document.getElementById("url").style.color = accent;
+  const logo = document.getElementById("logo");
+  const logoSize = vertical ? 80 : 62;
+  logo.setAttribute("width", logoSize); logo.setAttribute("height", logoSize);
+  document.getElementById("logoHex").setAttribute("fill", accent);
+
+  // In the tall layout "Clipped with" sits on its own line above the logo
+  if (vertical) {
+    const brand = document.querySelector(".brand"), withEl = document.querySelector(".with");
+    brand.parentNode.insertBefore(withEl, brand);
+    // move the clip line above the ring
+    const player = document.querySelector(".player"), clip = document.getElementById("clip");
+    player.insertBefore(clip, player.firstChild);
+  }
+</script>
+</body>
+</html>

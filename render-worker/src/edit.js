@@ -2,7 +2,8 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { config } from "./config.js";
+import { pathToFileURL } from "node:url";
+import { config, ROOT } from "./config.js";
 import { log } from "./log.js";
 
 const run = promisify(execFile);
@@ -25,10 +26,22 @@ export async function duration(file) {
   return Number(stdout.trim());
 }
 
-function encoderArgs() {
-  // More frames need more bits: 24 Mbit/s cap above 60 fps, 16 Mbit/s otherwise.
-  const maxrate = config.fps > 60 ? "24M" : "16M";
-  const bufsize = config.fps > 60 ? "48M" : "32M";
+/** Width x height and fps of a video file. */
+export async function videoSize(file) {
+  const { stdout } = await run(config.ffprobe, [
+    "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", file,
+  ]);
+  const [width, height] = stdout.trim().split(",").map(Number);
+  return { width, height };
+}
+
+function encoderArgs(video) {
+  // More pixels and more frames need more bits: Full HD gets a 16 Mbit/s cap (24 above 60 fps),
+  // other sizes get the same per pixel (HD about 7/11, 2K about 28/43).
+  const pixels = (video.out[0] * video.out[1]) / (1920 * 1080);
+  const cap = Math.round((video.fps > 60 ? 24 : 16) * pixels);
+  const maxrate = `${cap}M`;
+  const bufsize = `${cap * 2}M`;
   return config.videoEncoder === "h264_nvenc"
     ? ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "21", "-b:v", "0", "-maxrate", maxrate, "-bufsize", bufsize]
     : ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-maxrate", maxrate, "-bufsize", bufsize];
@@ -36,52 +49,136 @@ function encoderArgs() {
 
 const AUDIO_ARGS = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"];
 
-/** Scales/crops one recording to the output format and adds the slow-motion moment. */
-export async function prepareSegment(rec, options, outFile) {
+/**
+ * Joins the recordings of one highlight's kill moments into one recording with hard cuts.
+ * Returns { video, audio, seconds } like recordSegment, so prepareSegment treats it the same.
+ * Audio is padded/trimmed to each video's length so picture and sound stay in sync.
+ */
+export async function joinTakes(takes, outDir) {
+  const lengths = await Promise.all(takes.map((t) => duration(t.video)));
+  const inputs = [];
+  const chains = [];
+  let pairs = "";
+  takes.forEach((t, i) => {
+    inputs.push("-i", t.video);
+    if (t.audio) inputs.push("-i", t.audio);
+    else inputs.push("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo");
+    const len = lengths[i].toFixed(3);
+    chains.push(`[${2 * i}:v]setpts=PTS-STARTPTS[v${i}]`);
+    chains.push(`[${2 * i + 1}:a]aresample=48000,apad,atrim=0:${len},asetpts=PTS-STARTPTS[a${i}]`);
+    pairs += `[v${i}][a${i}]`;
+  });
+  chains.push(`${pairs}concat=n=${takes.length}:v=1:a=1[v][a]`);
+
+  const video = path.join(outDir, "joined.mp4");
+  const audio = path.join(outDir, "joined.wav");
+  await ffmpeg([
+    ...inputs, "-filter_complex", chains.join(";"),
+    "-map", "[v]", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "16", "-pix_fmt", "yuv420p", video,
+    "-map", "[a]", "-c:a", "pcm_s16le", audio,
+  ]);
+  const seconds = lengths.reduce((a, b) => a + b, 0);
+  // Kill times move by the length of the takes before them.
+  const killTimes = [];
+  let offset = 0;
+  takes.forEach((t, i) => {
+    for (const k of t.killTimes ?? []) killTimes.push(offset + Math.min(k, lengths[i]));
+    offset += lengths[i];
+  });
+  log(`joined ${takes.length} kill moments into ${seconds.toFixed(1)}s`);
+  return { video, audio, seconds, killTimes };
+}
+
+/**
+ * Which kills to slow down: "last" (default), "all" or "off".
+ * Older jobs only have slowMotionLastKill (true/false).
+ */
+function slowMotionMode(options) {
+  const mode = options?.slowMotion;
+  if (mode === "all" || mode === "last" || mode === "off") return mode;
+  return options?.slowMotionLastKill === false ? "off" : "last";
+}
+
+// Each slowed kill plays from 0.8 s before to 0.4 s after the kill at half speed.
+const SLOW_BEFORE = 0.8;
+const SLOW_AFTER = 0.4;
+
+/** [start, end] windows to play at half speed, in order, merged where they overlap. */
+function slowWindows(killTimes, mode, total) {
+  if (mode === "off") return [];
+  const kills = killTimes.length > 0 ? [...killTimes].sort((a, b) => a - b) : [total - POST_ROLL_SECONDS];
+  const picked = mode === "all" ? kills : kills.slice(-1);
+  const windows = [];
+  for (const k of picked) {
+    if (k < SLOW_BEFORE) continue; // too close to the start to show the lead-up
+    const a = k - SLOW_BEFORE;
+    const b = Math.min(total, k + SLOW_AFTER);
+    if (b - a < 0.3) continue;
+    const prev = windows[windows.length - 1];
+    if (prev && a <= prev[1]) prev[1] = Math.max(prev[1], b);
+    else windows.push([a, b]);
+  }
+  return windows;
+}
+
+/** Scales/crops one recording to the output size and frame rate and adds the slow-motion moments. */
+export async function prepareSegment(rec, options, outFile, video) {
   const vertical = options?.format === "9:16";
-  const [w, h] = vertical ? [1080, 1920] : [1920, 1080];
+  const [w, h] = video.out;
   const frame = vertical
     ? `crop=ih*9/16:ih,scale=${w}:${h}`
     : `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2`;
-  const base = `${frame},fps=${config.fps},setsar=1,format=yuv420p`;
+  const base = `${frame},fps=${video.fps},setsar=1,format=yuv420p`;
 
   const inputs = ["-i", rec.video];
   if (rec.audio) inputs.push("-i", rec.audio);
   else inputs.push("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo");
 
   const total = await duration(rec.video);
-  const killAt = total - POST_ROLL_SECONDS;
+  const windows = slowWindows((rec.killTimes ?? []).filter((k) => k <= total), slowMotionMode(options), total);
   let filter;
-  if (options?.slowMotionLastKill && killAt > 1.5) {
-    // Play from 0.8s before to 0.4s after the last kill at half speed.
-    const a = (killAt - 0.8).toFixed(3);
-    const b = (killAt + 0.4).toFixed(3);
-    filter = [
-      `[0:v]${base},split=3[v0][v1][v2]`,
-      `[v0]trim=0:${a},setpts=PTS-STARTPTS[va]`,
-      `[v1]trim=${a}:${b},setpts=2*(PTS-STARTPTS)[vb]`,
-      `[v2]trim=${b},setpts=PTS-STARTPTS[vc]`,
-      `[1:a]aresample=48000,asplit=3[a0][a1][a2]`,
-      `[a0]atrim=0:${a},asetpts=PTS-STARTPTS[aa]`,
-      `[a1]atrim=${a}:${b},asetpts=PTS-STARTPTS,atempo=0.5[ab]`,
-      `[a2]atrim=${b},asetpts=PTS-STARTPTS[ac]`,
-      `[va][aa][vb][ab][vc][ac]concat=n=3:v=1:a=1[v][a]`,
-    ].join(";");
+  if (windows.length > 0) {
+    // Cut the clip into normal and slow pieces: normal, slow, normal, slow, ..., normal.
+    const pieces = [];
+    let at = 0;
+    for (const [a, b] of windows) {
+      if (a > at) pieces.push({ from: at, to: a, slow: false });
+      pieces.push({ from: a, to: b, slow: true });
+      at = b;
+    }
+    pieces.push({ from: at, to: null, slow: false });
+    const n = pieces.length;
+    const range = (p) => (p.to === null ? `${p.from.toFixed(3)}` : `${p.from.toFixed(3)}:${p.to.toFixed(3)}`);
+    const parts = [
+      `[0:v]${base},split=${n}${pieces.map((_, i) => `[sv${i}]`).join("")}`,
+      `[1:a]aresample=48000,asplit=${n}${pieces.map((_, i) => `[sa${i}]`).join("")}`,
+    ];
+    pieces.forEach((p, i) => {
+      parts.push(`[sv${i}]trim=${range(p)},setpts=${p.slow ? "2*" : ""}(PTS-STARTPTS)[pv${i}]`);
+      parts.push(`[sa${i}]atrim=${range(p)},asetpts=PTS-STARTPTS${p.slow ? ",atempo=0.5" : ""}[pa${i}]`);
+    });
+    // Slowed pieces have half as many frames per second: fps= after the join keeps the file at
+    // a constant frame rate (players and Instagram handle that better than a changing one).
+    parts.push(`${pieces.map((_, i) => `[pv${i}][pa${i}]`).join("")}concat=n=${n}:v=1:a=1[vj][a]`);
+    parts.push(`[vj]fps=${video.fps}[v]`);
+    filter = parts.join(";");
   } else {
     filter = `[0:v]${base}[v];[1:a]aresample=48000[a]`;
   }
+  // Every slowed second plays twice as long.
+  const added = windows.reduce((s, [a, b]) => s + (b - a), 0);
 
   await ffmpeg([
     ...inputs,
     "-filter_complex", filter,
-    "-map", "[v]", "-map", "[a]", "-t", String(total + 1),
-    ...encoderArgs(), ...AUDIO_ARGS, "-shortest", outFile,
+    "-map", "[v]", "-map", "[a]", "-t", (total + added + 1).toFixed(3),
+    ...encoderArgs(video), ...AUDIO_ARGS, "-shortest", outFile,
   ]);
   return outFile;
 }
 
 /** Joins prepared segments (fragmovie), adds music and writes the final MP4. */
-export async function finish(parts, options, outFile, workDir) {
+export async function finish(parts, options, outFile, workDir, video) {
   let joined = parts[0];
   const transition = options?.transition ?? "cut";
 
@@ -109,7 +206,7 @@ export async function finish(parts, options, outFile, workDir) {
         a = ao;
       }
       await ffmpeg([...inputs, "-filter_complex", chains.join(";"), "-map", "[v]", "-map", "[a]",
-        ...encoderArgs(), ...AUDIO_ARGS, joined]);
+        ...encoderArgs(video), ...AUDIO_ARGS, joined]);
     }
   }
 
@@ -143,4 +240,47 @@ function findMusic(name) {
     if (fs.existsSync(file)) return file;
   }
   return null;
+}
+
+/**
+ * Video end screen: the player's FACEIT level and ELO, then the CSHighlite ad.
+ * Draws endscreen/endscreen.html in headless Edge/Chrome, then turns the picture into a short clip
+ * in the same size, frame rate and codecs as the highlight parts so it can be joined after them.
+ * Returns the clip path, or null when there is no end screen or no browser.
+ */
+export async function endScreen(outro, options, outFile, workDir, video) {
+  if (!outro || !(Number(outro.seconds) > 0)) return null;
+  if (!config.browserExe) {
+    log("no Edge or Chrome found (set BROWSER_EXE in .env), skipping the end screen");
+    return null;
+  }
+  const vertical = options?.format === "9:16";
+  const [w, h] = video.out;
+  // endscreen.html is laid out for Full HD; other sizes zoom it so text stays sharp, not stretched.
+  const [pageW, pageH] = vertical ? [1080, 1920] : [1920, 1080];
+  const zoom = Math.min(w, h) / 1080;
+  const png = path.join(workDir, "endscreen.png");
+  const page = pathToFileURL(path.join(ROOT, "endscreen", "endscreen.html")).href;
+  const hash = encodeURIComponent(JSON.stringify({ ...outro, vertical }));
+  try {
+    await run(config.browserExe, [
+      "--headless=new", "--disable-gpu", "--hide-scrollbars", `--force-device-scale-factor=${zoom}`,
+      "--no-first-run", "--no-default-browser-check",
+      `--user-data-dir=${path.join(config.workDir, "browser-profile")}`,
+      `--window-size=${pageW},${pageH}`, "--virtual-time-budget=5000", `--screenshot=${png}`, `${page}#${hash}`,
+    ], { timeout: 60000 });
+  } catch (e) {
+    throw new Error(`end screen screenshot failed: ${e.message}`);
+  }
+  if (!fs.existsSync(png)) throw new Error("end screen screenshot was not created");
+
+  const secs = String(outro.seconds);
+  await ffmpeg([
+    "-loop", "1", "-framerate", String(video.fps), "-t", secs, "-i", png,
+    "-f", "lavfi", "-t", secs, "-i", "anullsrc=r=48000:cl=stereo",
+    "-filter_complex", `[0:v]scale=${w}:${h},fps=${video.fps},setsar=1,format=yuv420p,fade=t=in:st=0:d=0.4[v]`,
+    "-map", "[v]", "-map", "1:a", ...encoderArgs(video), ...AUDIO_ARGS, "-shortest", outFile,
+  ]);
+  log(`end screen: ${outro.nickname ?? "player"}, level ${outro.level ?? "?"}, ${secs}s`);
+  return outFile;
 }

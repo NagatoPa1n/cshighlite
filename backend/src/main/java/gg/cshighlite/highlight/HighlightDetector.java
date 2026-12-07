@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
  * Rules (tune them after watching real results):
  *   ACE           5 kills in a round                      100
  *   4K            4 kills in a round                       70
- *   3K quick      3 kills within 8 seconds                 45
+ *   3K            3 kills in a round: within 8 s 45, slower 35
  *   Clutch won    last alive vs 2+ enemies, round won      60 + 15 per enemy
  *   Entry 2K      first 2 kills of the round within 5 s    30
  *   Special kill  no-scope, wallbang, smoke, blind         30 each (max 60)
@@ -36,6 +36,11 @@ public class HighlightDetector {
     private static final double PRE_ROLL_SECONDS = 4;
     private static final double POST_ROLL_SECONDS = 3;
     private static final int REGULATION_ROUNDS = 24;
+    private static final double QUICK_3K_SECONDS = 8;
+    /** Kept after each kill except the last (which keeps POST_ROLL_SECONDS). */
+    private static final double AFTER_KILL_SECONDS = 1;
+    /** Kill windows closer than this are joined into one continuous shot. */
+    private static final double MERGE_GAP_SECONDS = 1.5;
 
     public List<Highlight> detect(ParseResult r) {
         int tickRate = r.tickRate() > 0 ? r.tickRate() : 64;
@@ -85,6 +90,12 @@ public class HighlightDetector {
                     rounds.get(round), tickRate);
             if (h != null) {
                 h.setPlayerName(names.getOrDefault(steamId, steamId));
+                // Victims' in-game names, for the enemy POV cameras. Line breaks can't occur in names.
+                if (!mine.isEmpty()) {
+                    h.setKillVictims(mine.stream()
+                            .map(k -> names.getOrDefault(k.victim(), "").replace("\n", " "))
+                            .collect(Collectors.joining("\n")));
+                }
                 h.setVoiceSlots(teamSlots(rounds.get(round), steamId));
                 out.add(h);
             }
@@ -110,8 +121,9 @@ public class HighlightDetector {
         } else if (n == 4) {
             type = Type.FOUR_K; score = 70; labels.add("4K");
             title = "4 kills in " + Math.round(spanSec) + " seconds";
-        } else if (n == 3 && spanSec <= 8) {
-            type = Type.THREE_K; score = 45; labels.add("3K");
+        } else if (n == 3) {
+            // Every 3K is a highlight; quick ones score higher than spread-out ones.
+            type = Type.THREE_K; score = spanSec <= QUICK_3K_SECONDS ? 45 : 35; labels.add("3K");
             title = "3 kills in " + Math.round(spanSec) + " seconds";
         } else if (n >= 2 && isEntry(steamId, allRoundKills, tickRate)) {
             type = Type.ENTRY; score = 30; labels.add("ENTRY " + n + "K");
@@ -181,7 +193,39 @@ public class HighlightDetector {
         h.setDetail(detail(mine, headshots));
         h.setScore(score);
         h.setKillCount(n);
+        h.setClipParts(killWindows(mine, h.getStartTick(), h.getEndTick(), tickRate));
+        h.setKillTicks(mine.isEmpty() ? null
+                : mine.stream().map(k -> String.valueOf(k.tick())).collect(Collectors.joining(",")));
         return h;
+    }
+
+    /**
+     * Cuts the clip down to the moments around each kill, skipping the time in between:
+     * 4 s before every kill to 1 s after it (3 s after the last). Windows that touch or nearly
+     * touch are merged, so quick multi-kills stay one continuous shot.
+     * Returns null when the whole clip is one window anyway.
+     */
+    private static String killWindows(List<Kill> mine, int start, int end, int tickRate) {
+        if (mine.size() < 2) return null;
+        int pre = (int) (PRE_ROLL_SECONDS * tickRate);
+        int after = (int) (AFTER_KILL_SECONDS * tickRate);
+        int mergeGap = (int) (MERGE_GAP_SECONDS * tickRate);
+
+        List<int[]> windows = new ArrayList<>();
+        for (int i = 0; i < mine.size(); i++) {
+            int tick = mine.get(i).tick();
+            boolean last = i == mine.size() - 1;
+            int ws = Math.max(start, tick - pre);
+            int we = last ? end : Math.min(end, tick + after);
+            int[] prev = windows.isEmpty() ? null : windows.get(windows.size() - 1);
+            if (prev != null && ws <= prev[1] + mergeGap) {
+                prev[1] = Math.max(prev[1], we);
+            } else {
+                windows.add(new int[]{ws, we});
+            }
+        }
+        if (windows.size() < 2) return null;
+        return windows.stream().map(w -> w[0] + "-" + w[1]).collect(Collectors.joining(","));
     }
 
     /** Slots of the player and their teammates in that round, e.g. "1,2,3,4,7" (null if unknown). */

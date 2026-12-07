@@ -23,9 +23,41 @@ export const config = {
   tickOffset: Number(env("TICK_OFFSET", "0")),
   videoEncoder: env("VIDEO_ENCODER", "h264_nvenc"),
   musicDir: path.join(ROOT, "music"),
+  // Edge or Chrome, used headless to draw the video end screen (endscreen/endscreen.html)
+  browserExe: env("BROWSER_EXE", "") || findBrowser(),
 };
 
 export const QUEUES = { jobs: "render.jobs", events: "render.events" };
+
+/** Quality choices on the website: landscape size of the recording and the final video. */
+const QUALITIES = { hd: [1280, 720], fhd: [1920, 1080], "2k": [2560, 1440] };
+const FPS_CHOICES = [60, 90, 120];
+
+/**
+ * Size and frame rate for one job, from the options picked on the website.
+ * Jobs without them (sent before these options existed) record at RECORD_WIDTH x RECORD_HEIGHT
+ * and RECORD_FPS from .env and come out in Full HD, as before.
+ *   record: CS2 window size; out: final video size (portrait when the format is 9:16).
+ */
+export function videoSettings(options) {
+  const quality = QUALITIES[options?.quality];
+  const fps = FPS_CHOICES.includes(Number(options?.fps)) ? Number(options.fps) : config.fps;
+  const record = quality ?? [config.width, config.height];
+  const [w, h] = quality ?? [1920, 1080];
+  const out = options?.format === "9:16" ? [h, w] : [w, h];
+  return { record, out, fps, label: `${out[0]}x${out[1]} ${fps}fps` };
+}
+
+/** Finds Microsoft Edge (always on Windows) or Google Chrome. */
+function findBrowser() {
+  const candidates = [
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+  ];
+  return candidates.find((p) => fs.existsSync(p)) || "";
+}
 
 /** Finds cs2.exe in any Steam library folder. */
 function findCs2() {

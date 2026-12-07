@@ -89,3 +89,9 @@ app:
   limits:
     free-renders-per-day: ${FREE_RENDERS_PER_DAY:3}
     fragmovie-pro-only: ${FRAGMOVIE_PRO_ONLY:true}
+  render:
+    # End screen with the player's FACEIT level + CSHighlite ad, added after every video (0 = off)
+    outro-seconds: ${OUTRO_SECONDS:3}
+    site-url: ${SITE_URL:nagatopa1n.github.io/cshighlite}
+    # Pro users may send options.hideOutro=true to remove the end screen
+    pro-can-hide-outro: ${PRO_CAN_HIDE_OUTRO:true}

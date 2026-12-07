@@ -43,6 +43,31 @@ public class User {
     @Column(name = "last_synced_at")
     private Instant lastSyncedAt;
 
+    /** FACEIT CS2 skill level 1-10, refreshed on login and on every match sync (video end screen). */
+    @Column(name = "faceit_level")
+    private Integer faceitLevel;
+
+    @Column(name = "faceit_elo")
+    private Integer faceitElo;
+
+    @Column(name = "level_updated_at")
+    private Instant levelUpdatedAt;
+
+    /** Copies nickname, avatar, Steam ID, level and ELO from a FACEIT /players/{id} response. */
+    public void applyFaceitPlayer(com.fasterxml.jackson.databind.JsonNode player) {
+        if (player == null || player.isMissingNode() || player.isNull()) return;
+        if (player.hasNonNull("nickname")) this.nickname = player.get("nickname").asText();
+        if (player.hasNonNull("avatar") && !player.get("avatar").asText().isBlank()) {
+            this.avatarUrl = player.get("avatar").asText();
+        }
+        var cs2 = player.path("games").path("cs2");
+        String steam = cs2.path("game_player_id").asText("");
+        if (!steam.isBlank()) this.steamId = steam;
+        if (cs2.has("skill_level")) this.faceitLevel = cs2.get("skill_level").asInt();
+        if (cs2.has("faceit_elo")) this.faceitElo = cs2.get("faceit_elo").asInt();
+        this.levelUpdatedAt = Instant.now();
+    }
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 }

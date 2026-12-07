@@ -19,6 +19,10 @@ public interface HighlightRepository extends JpaRepository<Highlight, Long> {
            "where u.id = :userId and h.steamId = :steamId order by h.score desc")
     List<Highlight> findBestForUser(@Param("userId") Long userId, @Param("steamId") String steamId, Pageable page);
 
+    /** Matches with highlights found before victims were stored (they can't use the enemy cameras). */
+    @Query("select distinct h.match.id from Highlight h where h.killCount > 0 and h.killVictims is null")
+    List<Long> findMatchIdsMissingVictims();
+
     @Modifying
     @Query("delete from Highlight h where h.match.id = :matchId")
     void deleteByMatchId(@Param("matchId") Long matchId);

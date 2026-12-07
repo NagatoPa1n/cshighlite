@@ -8,7 +8,8 @@ public record AppProperties(
         Faceit faceit,
         Storage storage,
         Sync sync,
-        Limits limits) {
+        Limits limits,
+        Render render) {
 
     public record Faceit(String apiKey, String dataBaseUrl, String downloadBaseUrl) {}
 
@@ -18,4 +19,7 @@ public record AppProperties(
     public record Sync(long intervalMs, int matchesPerSync) {}
 
     public record Limits(int freeRendersPerDay, boolean fragmovieProOnly) {}
+
+    /** End screen added to every rendered video. */
+    public record Render(int outroSeconds, String siteUrl, boolean proCanHideOutro) {}
 }

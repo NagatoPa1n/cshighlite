@@ -64,6 +64,10 @@ public class RenderJob {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
 
+    /** When the user deleted the video; null = not deleted. Kept so it still counts toward the daily limit. */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     public List<Long> highlightIdList() {
         return Arrays.stream(highlightIds.split(",")).filter(s -> !s.isBlank()).map(Long::valueOf).toList();
     }

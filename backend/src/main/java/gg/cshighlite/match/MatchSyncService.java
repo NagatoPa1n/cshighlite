@@ -71,6 +71,11 @@ public class MatchSyncService {
     }
 
     public void syncUser(User user) {
+        try {
+            user.applyFaceitPlayer(faceit.getPlayer(user.getFaceitId())); // keep level and ELO current
+        } catch (Exception e) {
+            log.warn("Could not refresh FACEIT level for {}: {}", user.getNickname(), e.getMessage());
+        }
         JsonNode history = faceit.getHistory(user.getFaceitId(), props.sync().matchesPerSync());
         if (history == null) return;
 

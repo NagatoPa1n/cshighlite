@@ -12,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -109,6 +110,23 @@ public class MatchImportService {
         Match saved = matches.save(match);
         sendToParser(saved);
         return saved.getId();
+    }
+
+    /**
+     * Parses a stored demo again, e.g. after the highlight rules changed.
+     * Returns false if the match has no stored demo or is still being imported.
+     */
+    // Own transaction: callers may fail afterwards (a render asking the player to wait) without undoing this.
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean reparse(Long matchId) {
+        Match match = matches.findById(matchId).orElse(null);
+        if (match == null || match.getDemoKey() == null) return false;
+        if (match.getStatus() != Match.Status.READY && match.getStatus() != Match.Status.FAILED) return false;
+        match.setStatus(Match.Status.PARSING);
+        match.setError(null);
+        matches.save(match);
+        sendToParser(match);
+        return true;
     }
 
     private void sendToParser(Match match) {

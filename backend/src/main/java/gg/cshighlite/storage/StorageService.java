@@ -90,6 +90,11 @@ public class StorageService {
         s3.putObject(PutObjectRequest.builder().bucket(bucket).key(key).build(), RequestBody.fromInputStream(in, size));
     }
 
+    /** Deletes a stored file. Deleting a file that isn't there is not an error. */
+    public void delete(String key) {
+        s3.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());
+    }
+
     /** URL that the parser and render workers can download from (inside the Docker network). */
     public String internalGetUrl(String key, Duration ttl) {
         return internalPresigner.presignGetObject(GetObjectPresignRequest.builder()
@@ -116,9 +121,19 @@ public class StorageService {
 
     /** URL a browser can play or download from. */
     public String publicGetUrl(String key, Duration ttl) {
+        return publicGetUrl(key, ttl, null);
+    }
+
+    /** Like {@link #publicGetUrl(String, Duration)}, but the browser saves the file as {@code filename}. */
+    public String publicDownloadUrl(String key, Duration ttl, String filename) {
+        String safe = filename.replaceAll("[^A-Za-z0-9._ -]", "_");
+        return publicGetUrl(key, ttl, "attachment; filename=\"" + safe + "\"");
+    }
+
+    private String publicGetUrl(String key, Duration ttl, String contentDisposition) {
         return publicPresigner.presignGetObject(GetObjectPresignRequest.builder()
                 .signatureDuration(ttl)
-                .getObjectRequest(b -> b.bucket(bucket).key(key))
+                .getObjectRequest(b -> b.bucket(bucket).key(key).responseContentDisposition(contentDisposition))
                 .build()).url().toString();
     }
 }

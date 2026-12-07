@@ -12,6 +12,7 @@ import gg.cshighlite.web.Dtos.RenderDto;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.user.OAuth2User;
@@ -37,7 +38,7 @@ public class RenderController {
                                  @Valid @RequestBody CreateClipsRequest req) {
         User user = userService.current(principal);
         return renders.createClips(user, req.highlightIds(), req.options()).stream()
-                .map(j -> RenderDto.of(j, null, null)).toList();
+                .map(j -> RenderDto.of(j)).toList();
     }
 
     /** "Render fragmovie": one video from several highlights in order. */
@@ -45,13 +46,20 @@ public class RenderController {
     public RenderDto fragmovie(@AuthenticationPrincipal OAuth2User principal,
                                @Valid @RequestBody CreateFragmovieRequest req) {
         User user = userService.current(principal);
-        return RenderDto.of(renders.createFragmovie(user, req.highlightIds(), req.title(), req.options()), null, null);
+        return RenderDto.of(renders.createFragmovie(user, req.highlightIds(), req.title(), req.options()));
     }
 
     @GetMapping("/renders/{id}")
     public RenderDto get(@AuthenticationPrincipal OAuth2User principal, @PathVariable UUID id) {
         RenderJob job = renders.get(userService.current(principal), id);
-        return RenderDto.of(job, renders.videoUrl(job), renders.thumbnailUrl(job));
+        return RenderDto.of(job, renders.videoUrl(job), renders.downloadUrl(job), renders.thumbnailUrl(job));
+    }
+
+    /** Delete button on My clips and the video page. */
+    @DeleteMapping("/renders/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@AuthenticationPrincipal OAuth2User principal, @PathVariable UUID id) {
+        renders.delete(userService.current(principal), id);
     }
 
     /** Live progress for the "Rendering…" screen. */
@@ -66,16 +74,16 @@ public class RenderController {
     public List<RenderDto> clips(@AuthenticationPrincipal OAuth2User principal,
                                  @RequestParam(defaultValue = "50") int limit) {
         User user = userService.current(principal);
-        return jobs.findByUserIdAndStatusOrderByCreatedAtDesc(user.getId(), RenderJob.Status.DONE,
+        return jobs.findByUserIdAndStatusAndDeletedAtIsNullOrderByCreatedAtDesc(user.getId(), RenderJob.Status.DONE,
                         PageRequest.of(0, Math.min(limit, 200)))
-                .stream().map(j -> RenderDto.of(j, renders.videoUrl(j), renders.thumbnailUrl(j))).toList();
+                .stream().map(j -> RenderDto.of(j, renders.videoUrl(j), renders.downloadUrl(j), renders.thumbnailUrl(j))).toList();
     }
 
     /** All render jobs, including ones still in progress. */
     @GetMapping("/renders")
     public List<RenderDto> list(@AuthenticationPrincipal OAuth2User principal) {
         User user = userService.current(principal);
-        return jobs.findByUserIdOrderByCreatedAtDesc(user.getId(), PageRequest.of(0, 50))
-                .stream().map(j -> RenderDto.of(j, null, null)).toList();
+        return jobs.findByUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(user.getId(), PageRequest.of(0, 50))
+                .stream().map(j -> RenderDto.of(j)).toList();
     }
 }

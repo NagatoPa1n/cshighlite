@@ -61,4 +61,7 @@ async function consume() {
   await closed;
 }
 
+// Last line of defence: a stray error must fail one job at most, never stop the worker.
+process.on("unhandledRejection", (e) => log(`unhandled error (worker keeps running): ${e?.stack ?? e}`));
+
 main();

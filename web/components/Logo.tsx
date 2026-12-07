@@ -1,14 +1,18 @@
-export default function Logo() {
+/** CSHighlite logo: orange hexagon with a play mark, optionally followed by the name. */
+export function LogoMark({ size = 40 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
+      <path d="M14 2l11 6.5v11L14 26 3 19.5v-11z" fill="#FF5A00" />
+      <path d="M11.5 9.5l7 4.5-7 4.5z" fill="#0D0D0D" />
+    </svg>
+  );
+}
+
+export default function Logo({ size = 30 }: { size?: number }) {
   return (
     <span className="logo">
-      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
-        <path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="currentColor" strokeWidth="2" />
-        <circle cx="12" cy="12" r="2" fill="currentColor" />
-      </svg>
-      <span>
-        cs<b>highlite</b>
-      </span>
+      <LogoMark size={size} />
+      <span>CSHighlite</span>
     </span>
   );
 }

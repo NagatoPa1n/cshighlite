@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import ClipActions from "@/components/ClipActions";
+import DeleteClipButton from "@/components/DeleteClipButton";
 import StatusBadge from "@/components/StatusBadge";
 import { api } from "@/lib/api";
 import { RENDER_FINISHED, RENDER_STATUS, timeAgo } from "@/lib/format";
@@ -17,6 +19,7 @@ const STEPS: { status: RenderStatus; label: string }[] = [
 
 export default function RenderPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const [render, setRender] = useState<Render | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,46 +70,75 @@ export default function RenderPage() {
   const status = RENDER_STATUS[render.status];
   const stepIndex = STEPS.findIndex((s) => s.status === render.status);
 
+  const kindLabel = render.kind === "FRAGMOVIE" ? "Fragmovie" : "Clip";
+  const done = render.status === "DONE" && !!render.videoUrl;
+
   return (
     <>
       <Link href="/clips" className="back">← My clips</Link>
-      <div className="page-head">
-        <div>
-          <p className="eyebrow">{render.kind === "FRAGMOVIE" ? "Fragmovie" : "Clip"}</p>
-          <h1>{render.title || "Untitled"}</h1>
-          <p className="muted">
-            Started {timeAgo(render.createdAt)} · {render.highlightIds.length} highlight
-            {render.highlightIds.length === 1 ? "" : "s"}
-          </p>
-        </div>
-        <StatusBadge {...status} />
-      </div>
 
-      {render.status === "DONE" && render.videoUrl ? (
-        <div className="player">
-          <video src={render.videoUrl} poster={render.thumbnailUrl ?? undefined} controls playsInline />
-          <div className="player-actions">
-            <a className="btn" href={render.videoUrl} target="_blank" rel="noreferrer">Download video</a>
+      <div className="clip-layout">
+        <div className="clip-main">
+          {done ? (
+            <div className="player">
+              <video src={render.videoUrl!} poster={render.thumbnailUrl ?? undefined} controls playsInline />
+            </div>
+          ) : render.status === "FAILED" ? (
+            <div className="rendering">
+              <span className="rendering-title">This render failed</span>
+              <p className="muted">{render.error ?? "Something went wrong while making the video."}</p>
+              <Link href="/matches" className="btn btn-ghost">Try again from the match page</Link>
+            </div>
+          ) : (
+            <div className="rendering">
+              <span className="rendering-title">Rendering your {kindLabel.toLowerCase()}…</span>
+              <div className="progress"><div style={{ width: `${render.progress}%` }} /></div>
+              <span className="muted">
+                {STEPS[Math.max(stepIndex, 0)]?.label ?? status.label} · {render.progress}%
+              </span>
+            </div>
+          )}
+          <div>
+            <p className="eyebrow">{kindLabel}</p>
+            <h1>{render.title || "Untitled"}</h1>
+            <p className="muted">
+              Started {timeAgo(render.createdAt)} · {render.highlightIds.length} highlight
+              {render.highlightIds.length === 1 ? "" : "s"}
+            </p>
           </div>
         </div>
-      ) : render.status === "FAILED" ? (
-        <div className="alert alert-bad">This render failed{render.error ? `: ${render.error}` : "."}</div>
-      ) : (
-        <div className="card">
-          <ol className="steps-progress">
-            {STEPS.map((s, i) => (
-              <li key={s.status} className={i < stepIndex ? "done" : i === stepIndex ? "current" : ""}>
-                <span className="step-dot">{i < stepIndex ? "✓" : i + 1}</span>
-                {s.label}
-              </li>
-            ))}
-          </ol>
-          <div className="progress big"><div style={{ width: `${render.progress}%` }} /></div>
-          <p className="muted small">
-            {render.progress}% · You can leave this page; the video will appear in My clips when it&apos;s done.
-          </p>
-        </div>
-      )}
+
+        <aside className="clip-side">
+          {done ? (
+            <div className="panel">
+              <h2>Download &amp; share</h2>
+              <ClipActions render={render} />
+            </div>
+          ) : (
+            <div className="panel">
+              <div className="panel-head">
+                <h2>Progress</h2>
+                <StatusBadge {...status} />
+              </div>
+              <ol className="steps-progress">
+                {STEPS.map((s, i) => (
+                  <li key={s.status} className={i < stepIndex ? "done" : i === stepIndex ? "current" : ""}>
+                    <span className="step-dot">{i < stepIndex ? "✓" : i + 1}</span>
+                    {s.label}
+                  </li>
+                ))}
+              </ol>
+              <p className="panel-note">You can leave this page; the video will appear in My clips when it&apos;s done.</p>
+            </div>
+          )}
+          <div className="panel">
+            <h2>More</h2>
+            <Link href="/matches" className="btn btn-ghost btn-block">Render more highlights</Link>
+            <Link href="/fragmovie" className="btn btn-ghost btn-block">Make a fragmovie</Link>
+            <DeleteClipButton render={render} onDeleted={() => router.push("/clips")} />
+          </div>
+        </aside>
+      </div>
     </>
   );
 }

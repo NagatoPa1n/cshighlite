@@ -4,7 +4,9 @@ export const DEFAULT_CLIP_OPTIONS: RenderOptions = {
   format: "16:9",
   camera: "pov",
   killfeed: true,
-  slowMotionLastKill: true,
+  quality: "fhd",
+  fps: 120,
+  slowMotion: "last",
   hideHud: false,
   voice: "team",
 };
@@ -31,11 +33,77 @@ export default function RenderOptionsForm({ value, onChange, fragmovie }: Props)
         <span className="field-label">Format</span>
         <div className="segmented">
           <button type="button" className={value.format === "16:9" ? "on" : ""} onClick={() => set({ format: "16:9" })}>
-            16:9 · YouTube
+            16:9
           </button>
           <button type="button" className={value.format === "9:16" ? "on" : ""} onClick={() => set({ format: "9:16" })}>
-            9:16 · TikTok / Shorts
+            9:16 · TikTok
           </button>
+        </div>
+      </div>
+
+      <div className="field">
+        <span className="field-label">Camera</span>
+        <div className="segmented">
+          {([
+            ["pov", "My POV"],
+            ["enemy", "Enemy POV"],
+            ["killcam", "My POV + killcam"],
+          ] as const).map(([v, label]) => (
+            <button key={v} type="button" className={value.camera === v ? "on" : ""} onClick={() => set({ camera: v })}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {value.camera === "enemy" && (
+          <span className="field-hint">Each kill through the eyes of the player who dies.</span>
+        )}
+        {value.camera === "killcam" && (
+          <span className="field-hint">Your POV, and after each kill a replay from the enemy&apos;s eyes.</span>
+        )}
+        {value.camera !== "pov" && (
+          <span className="field-hint">Matches imported before today use your POV until you press Re-scan on the Matches page.</span>
+        )}
+      </div>
+
+      <div className="field">
+        <span className="field-label">Quality</span>
+        <div className="segmented">
+          {([
+            ["hd", "HD · 720p"],
+            ["fhd", "Full HD · 1080p"],
+            ["2k", "2K · 1440p"],
+          ] as const).map(([v, label]) => (
+            <button key={v} type="button" className={value.quality === v ? "on" : ""} onClick={() => set({ quality: v })}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {value.quality === "2k" && <span className="field-hint">Bigger file and a longer render.</span>}
+      </div>
+
+      <div className="field">
+        <span className="field-label">Frame rate</span>
+        <div className="segmented">
+          {([60, 90, 120] as const).map((v) => (
+            <button key={v} type="button" className={value.fps === v ? "on" : ""} onClick={() => set({ fps: v })}>
+              {v} fps
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="field">
+        <span className="field-label">Slow motion</span>
+        <div className="segmented">
+          {([
+            ["last", "Last kill"],
+            ["all", "Every kill"],
+            ["off", "Off"],
+          ] as const).map(([v, label]) => (
+            <button key={v} type="button" className={value.slowMotion === v ? "on" : ""} onClick={() => set({ slowMotion: v })}>
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -87,14 +155,6 @@ export default function RenderOptionsForm({ value, onChange, fragmovie }: Props)
         <label className="toggle">
           <input type="checkbox" checked={value.killfeed} onChange={(e) => set({ killfeed: e.target.checked })} />
           <span>Show killfeed</span>
-        </label>
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={value.slowMotionLastKill}
-            onChange={(e) => set({ slowMotionLastKill: e.target.checked })}
-          />
-          <span>Slow-motion last kill</span>
         </label>
         <label className="toggle">
           <input type="checkbox" checked={value.hideHud} onChange={(e) => set({ hideHud: e.target.checked })} />

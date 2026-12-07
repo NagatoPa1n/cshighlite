@@ -9,9 +9,12 @@ import java.util.UUID;
 
 public interface RenderJobRepository extends JpaRepository<RenderJob, UUID> {
 
-    List<RenderJob> findByUserIdOrderByCreatedAtDesc(Long userId, Pageable page);
+    /** The user's videos that aren't deleted, newest first. */
+    List<RenderJob> findByUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(Long userId, Pageable page);
 
-    List<RenderJob> findByUserIdAndStatusOrderByCreatedAtDesc(Long userId, RenderJob.Status status, Pageable page);
+    List<RenderJob> findByUserIdAndStatusAndDeletedAtIsNullOrderByCreatedAtDesc(Long userId, RenderJob.Status status,
+                                                                             Pageable page);
 
+    /** Includes deleted videos: deleting doesn't give renders back. */
     long countByUserIdAndCreatedAtAfter(Long userId, Instant after);
 }

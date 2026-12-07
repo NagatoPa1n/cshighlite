@@ -42,3 +42,15 @@ that flag: HLAE must not be used on VAC-secured servers.
 Each job keeps `work/jobs/<jobId>/cs2-console.log` (everything CS2 printed) and the final video.
 
 Settings: see `.env.example`.
+
+## End screen
+
+Every video ends with a short end screen: the player's FACEIT level ring, nickname,
+"FACEIT Level N · ELO", the clip name, then "Clipped with CSHighlite" and the website address.
+
+- The backend sends the data in `job.outro` (null when a Pro user hid it). Length: `OUTRO_SECONDS` in the backend `.env`.
+- The layout is `endscreen/endscreen.html` (same as EndCardWide / EndCardTall on the design canvas).
+  Preview it in a browser: `endscreen.html#{"nickname":"k1ller_uz","level":10,"elo":2450,"vertical":false}`
+- The worker draws it with headless Microsoft Edge (or Chrome; set `BROWSER_EXE` if it is somewhere else),
+  turns it into a clip with FFmpeg and joins it after the last highlight, so music and transitions cover it.
+- If no browser is found or drawing fails, the video is still made, just without the end screen.

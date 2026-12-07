@@ -1,16 +1,22 @@
 import fs from "node:fs";
 import path from "node:path";
 import { config } from "./config.js";
+import { joinTakes } from "./edit.js";
 import { log } from "./log.js";
+import { CAMERAS, planShots } from "./shots.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// The highlight detector keeps 3 s after the last kill and 1 s after the others (HighlightDetector).
+const POST_ROLL_SECONDS = 3;
+const AFTER_KILL_SECONDS = 1;
+
 /** HLAE settings, sent once after CS2 starts. HLAE runs its own copy of FFmpeg (tools/hlae/ffmpeg). */
-export async function setupRecording(cs2) {
+export async function setupRecording(cs2, fps = config.fps) {
   await cs2.run(
     `mirv_streams settings add ffmpeg cshl "-c:v libx264 -preset ultrafast -crf 16 -pix_fmt yuv420p {QUOTE}{AFX_STREAM_PATH}\\video.mp4{QUOTE}"`,
   );
-  await cs2.run(`mirv_streams record fps ${config.fps}`);
+  await cs2.run(`mirv_streams record fps ${fps}`);
   await cs2.run("mirv_streams record screen enabled 1");
   await cs2.run("mirv_streams record screen settings cshl");
   await cs2.run("mirv_streams record startMovieWav 1");
@@ -73,7 +79,8 @@ export async function recordSegment(cs2, segment, outDir, options, tickRate = 64
   const end = segment.endTick + config.tickOffset;
   const seconds = (end - start) / tickRate;
 
-  log(`recording round ${segment.round} (${segment.label}), ticks ${start}-${end}, ${seconds.toFixed(1)}s`);
+  const who = segment.pov && segment.pov !== segment.playerName ? `, POV ${segment.pov}` : "";
+  log(`recording round ${segment.round} (${segment.label}), ticks ${start}-${end}, ${seconds.toFixed(1)}s${who}`);
   await cs2.run(`mirv_streams record name "${outDir}"`);
   await cs2.run("mirv_cmd clear");
   await cs2.run(`mirv_cmd addAtTick ${start} mirv_streams record start`);
@@ -86,8 +93,10 @@ export async function recordSegment(cs2, segment, outDir, options, tickRate = 64
   await sleep(2000);
   // CS2 demos pick the POV with spec_player <name|slot> (there is no lock-by-account-id command).
   // Quotes and semicolons would break the console command, so they're removed.
-  if (!segment.playerName) throw new Error(`No player name for Steam ID ${segment.steamId}; can't pick the POV`);
-  await cs2.run(`spec_player "${segment.playerName.replace(/[";]/g, "")}"`);
+  // segment.pov: someone else to follow (an enemy camera shot); otherwise the highlight's player.
+  const pov = segment.pov || segment.playerName;
+  if (!pov) throw new Error(`No player name for Steam ID ${segment.steamId}; can't pick the POV`);
+  await cs2.run(`spec_player "${pov.replace(/[";]/g, "")}"`);
   await applyVoice(cs2, segment, options);
   await sleep(500);
 
@@ -98,7 +107,51 @@ export async function recordSegment(cs2, segment, outDir, options, tickRate = 64
   const video = await waitForFile(outDir, ".mp4");
   const audio = findFile(outDir, ".wav");
   log(`segment recorded: ${video}`);
-  return { video, audio, seconds };
+  // Seconds into this recording at which the player's kills happen (the tick offset cancels out).
+  const killTimes = (segment.killTicks ?? [])
+    .filter((t) => t >= segment.startTick && t <= segment.endTick)
+    .map((t) => (t - segment.startTick) / tickRate);
+  return { video, audio, seconds, killTimes };
+}
+
+/**
+ * Records a highlight. If the backend sent several tick windows (segment.parts: only the
+ * moments around each kill), each window is recorded separately and joined with hard cuts.
+ */
+export async function recordHighlight(cs2, segment, outDir, options, tickRate = 64) {
+  // Enemy POV / killcam: record the planned shots, each through its own player's eyes.
+  const camera = CAMERAS.includes(options?.camera) ? options.camera : "pov";
+  const shots = planShots(segment, camera, tickRate);
+  if (camera !== "pov" && !shots) {
+    log(`round ${segment.round}: victims unknown (highlight found before they were stored), using the player's POV`);
+  }
+  if (shots) {
+    log(`round ${segment.round} (${segment.label}): ${camera} camera, ${shots.length} shots`);
+    const takes = [];
+    for (const [i, shot] of shots.entries()) {
+      takes.push(await recordSegment(cs2, { ...segment, ...shot }, path.join(outDir, `shot-${i + 1}`), options, tickRate));
+    }
+    return joinTakes(takes, outDir);
+  }
+
+  const parts = Array.isArray(segment.parts) ? segment.parts.filter((p) => p?.length === 2 && p[1] > p[0]) : [];
+  const known = Array.isArray(segment.killTicks) && segment.killTicks.length > 0;
+  if (parts.length < 2) {
+    const rec = await recordSegment(cs2, segment, outDir, options, tickRate);
+    // Highlights found before kill ticks were stored: only the last kill is known (3 s before the end).
+    if (!known) rec.killTimes = [Math.max(0, rec.seconds - POST_ROLL_SECONDS)];
+    return rec;
+  }
+
+  log(`round ${segment.round} (${segment.label}): ${parts.length} kill moments`);
+  const takes = [];
+  for (const [i, [startTick, endTick]] of parts.entries()) {
+    const take = await recordSegment(cs2, { ...segment, startTick, endTick }, path.join(outDir, `cut-${i + 1}`), options, tickRate);
+    // Without kill ticks: each window ends 1 s after a kill, the last one 3 s after.
+    if (!known) take.killTimes = [Math.max(0, take.seconds - (i === parts.length - 1 ? POST_ROLL_SECONDS : AFTER_KILL_SECONDS))];
+    takes.push(take);
+  }
+  return joinTakes(takes, outDir);
 }
 
 function findFile(dir, ext) {

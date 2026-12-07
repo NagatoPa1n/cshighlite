@@ -53,6 +53,8 @@ export interface Render {
   error: string | null;
   highlightIds: number[];
   videoUrl: string | null;
+  /** Same video, but the browser saves it instead of playing it. */
+  downloadUrl: string | null;
   thumbnailUrl: string | null;
   createdAt: string;
 }
@@ -60,9 +62,14 @@ export interface Render {
 /** Sent as "options" with a render request; the render worker reads it. */
 export interface RenderOptions {
   format: "16:9" | "9:16";
-  camera: "pov";
+  /** Whose eyes: the player, each victim (enemy), or the player with a replay of each kill from the victim. */
+  camera: "pov" | "enemy" | "killcam";
   killfeed: boolean;
-  slowMotionLastKill: boolean;
+  /** Video size: HD 720p, Full HD 1080p or 2K 1440p. */
+  quality: "hd" | "fhd" | "2k";
+  fps: 60 | 90 | 120;
+  /** Which kills play at half speed. */
+  slowMotion: "last" | "all" | "off";
   hideHud: boolean;
   /** Whose voice chat is heard: the recorded player's team, everyone, or nobody. */
   voice: "team" | "all" | "off";
