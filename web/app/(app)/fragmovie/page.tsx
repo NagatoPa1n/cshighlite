@@ -8,10 +8,13 @@ import RenderOptionsForm, { DEFAULT_FRAGMOVIE_OPTIONS } from "@/components/Rende
 import { api, ApiError } from "@/lib/api";
 import { duration } from "@/lib/format";
 import { FRAGMOVIE_MAX, loadFragmovie, saveFragmovie } from "@/lib/fragmovie";
+import { useI18n } from "@/lib/i18n";
+import { highlightTitle } from "@/lib/i18n/highlight";
 import type { Highlight, RenderOptions } from "@/lib/types";
 
 export default function FragmoviePage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [library, setLibrary] = useState<Highlight[] | null>(null);
   const [timeline, setTimeline] = useState<Highlight[]>([]);
   const [title, setTitle] = useState("");
@@ -51,7 +54,7 @@ export default function FragmoviePage() {
     setError(null);
     setNeedsPro(false);
     try {
-      const job = await api.renderFragmovie(timeline.map((h) => h.id), title.trim() || "My Highlite Reel", options);
+      const job = await api.renderFragmovie(timeline.map((h) => h.id), title.trim() || t.reel.defaultTitle, options);
       update([]);
       router.push(`/renders/${job.id}`);
     } catch (e) {
@@ -62,45 +65,45 @@ export default function FragmoviePage() {
   }
 
   const canRender = timeline.length >= 2 && !submitting;
-  const styleName = ({ cinematic: "Cinematic", clean: "Clean", custom: "Custom" } as Record<string, string>)[options.style ?? ""] ?? "Hype";
+  const styleName = t.opts.styles[options.style ?? ""] ?? t.opts.styles.hype;
 
   return (
     <>
       <div className="frag-head">
         <div className="frag-head-left">
-          <h1>Highlite Reel</h1>
-          <label className="sr-only" htmlFor="frag-title">Highlite Reel title</label>
+          <h1>{t.common.reel}</h1>
+          <label className="sr-only" htmlFor="frag-title">{t.reel.titleLabel}</label>
           <input
             id="frag-title"
             className="frag-title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={120}
-            placeholder="My Highlite Reel"
+            placeholder={t.reel.defaultTitle}
           />
         </div>
         <div className="frag-head-right">
           <span className="muted small">
-            {timeline.length}/{FRAGMOVIE_MAX} clips · {duration(total)}
+            {t.reel.count(timeline.length, FRAGMOVIE_MAX)} · {duration(total)}
           </span>
           <button className="btn" onClick={render} disabled={!canRender}>
-            {submitting ? "Starting…" : timeline.length < 2 ? "Add 2+ highlights" : "Render Highlite Reel"}
+            {submitting ? t.common.starting : timeline.length < 2 ? t.reel.addMore : t.reel.render}
           </button>
         </div>
       </div>
 
-      {needsPro && <div className="alert alert-warn">Highlite Reels are a Pro feature. Single clips are still free from any match page.</div>}
+      {needsPro && <div className="alert alert-warn">{t.reel.needsPro}</div>}
       {error && <div className="alert alert-bad">{error}</div>}
 
       <div className="builder">
-        <section className="library" aria-label="Your highlights">
-          <h2>Your highlights</h2>
-          <span className="muted small">From all your matches, best first</span>
+        <section className="library" aria-label={t.reel.yours}>
+          <h2>{t.reel.yours}</h2>
+          <span className="muted small">{t.reel.fromAll}</span>
           {library === null && !error && <div className="spinner" />}
           {library?.length === 0 && (
             <p className="muted">
-              No highlights yet. They appear here once your matches are processed.{" "}
-              <Link href="/matches">Go to matches</Link>
+              {t.reel.none}{" "}
+              <Link href="/matches">{t.common.goToMatches}</Link>
             </p>
           )}
           <div className="hl-list">
@@ -116,7 +119,7 @@ export default function FragmoviePage() {
                       className={added ? "add-btn added" : "add-btn"}
                       onClick={() => (added ? update(timeline.filter((x) => x.id !== h.id)) : add(h))}
                       disabled={!added && timeline.length >= FRAGMOVIE_MAX}
-                      aria-label={added ? "Remove from timeline" : "Add to timeline"}
+                      aria-label={added ? t.reel.remove : t.reel.add}
                     >
                       {added ? "−" : "+"}
                     </button>
@@ -129,24 +132,24 @@ export default function FragmoviePage() {
 
         <section className="frag-center">
           <div className="frag-preview">
-            <span className="frag-preview-title">{title.trim() || "My Highlite Reel"}</span>
-            <span className="frag-preview-style">{styleName} style</span>
+            <span className="frag-preview-title">{title.trim() || t.reel.defaultTitle}</span>
+            <span className="frag-preview-style">{t.reel.styleName(styleName)}</span>
             <span className="hl-tile-play" style={{ width: 76, height: 76 }} aria-hidden="true">
               <svg width="26" height="26" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="#fff" /></svg>
             </span>
-            <span className="frag-preview-note">The video is made when you press Render</span>
+            <span className="frag-preview-note">{t.reel.previewNote}</span>
           </div>
 
           <div className="timeline-box">
             <div className="panel-head">
-              <h2>Timeline</h2>
-              <span className="muted small">Use the arrows to change the order</span>
+              <h2>{t.reel.timeline}</h2>
+              <span className="muted small">{t.reel.arrows}</span>
             </div>
             {timeline.length === 0 ? (
-              <p className="muted">Add highlights with + on the left, or select them on a match page.</p>
+              <p className="muted">{t.reel.empty}</p>
             ) : (
               <ol className="timeline">
-                <li className="timeline-cap" aria-hidden="true">Intro</li>
+                <li className="timeline-cap" aria-hidden="true">{t.reel.intro}</li>
                 {timeline.map((h, i) => (
                   <li
                     key={h.id}
@@ -157,15 +160,15 @@ export default function FragmoviePage() {
                       <span className="tag">{h.label}</span>
                       <span className="timeline-len">{duration(h.seconds)}</span>
                     </span>
-                    <span className="timeline-title" title={h.title}>{h.title}</span>
+                    <span className="timeline-title" title={highlightTitle(h.title, t)}>{highlightTitle(h.title, t)}</span>
                     <span className="timeline-actions">
-                      <button className="icon-btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move earlier">‹</button>
-                      <button className="icon-btn" onClick={() => move(i, 1)} disabled={i === timeline.length - 1} aria-label="Move later">›</button>
-                      <button className="icon-btn" onClick={() => update(timeline.filter((x) => x.id !== h.id))} aria-label="Remove">✕</button>
+                      <button className="icon-btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label={t.reel.earlier}>‹</button>
+                      <button className="icon-btn" onClick={() => move(i, 1)} disabled={i === timeline.length - 1} aria-label={t.reel.later}>›</button>
+                      <button className="icon-btn" onClick={() => update(timeline.filter((x) => x.id !== h.id))} aria-label={t.reel.removeShort}>✕</button>
                     </span>
                   </li>
                 ))}
-                <li className="timeline-cap" aria-hidden="true">Outro</li>
+                <li className="timeline-cap" aria-hidden="true">{t.reel.outro}</li>
               </ol>
             )}
             {options.music && options.music !== "none" && (
@@ -173,16 +176,16 @@ export default function FragmoviePage() {
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF5A00" strokeWidth="2" aria-hidden="true">
                   <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
                 </svg>
-                Music: {options.music.replace("track-", "Track ")}
+                {t.reel.music(t.opts.tracks[options.music] ?? options.music)}
               </div>
             )}
           </div>
         </section>
 
-        <aside className="panel" aria-label="Style">
-          <h2>Style</h2>
+        <aside className="panel" aria-label={t.reel.style}>
+          <h2>{t.reel.style}</h2>
           <RenderOptionsForm value={options} onChange={setOptions} fragmovie />
-          <p className="panel-note">Ends with your FACEIT level and the CSHighlite end screen.</p>
+          <p className="panel-note">{t.reel.endNote}</p>
         </aside>
       </div>
     </>

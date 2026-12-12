@@ -1,3 +1,6 @@
+import en from "./i18n/en";
+import ru from "./i18n/ru";
+import uz from "./i18n/uz";
 import type { CutRequest, Highlight, Match, Me, Render, RenderOptions, Replay } from "./types";
 
 export class ApiError extends Error {
@@ -9,14 +12,21 @@ export class ApiError extends Error {
 export const signInUrl =
   `${process.env.NEXT_PUBLIC_BACKEND_URL ?? "https://localhost:8080"}/oauth2/authorization/faceit`;
 
+/** Texts in the language the page is shown in (the root layout and the switcher keep <html lang> current). */
+function texts() {
+  const lang = typeof document === "undefined" ? "en" : document.documentElement.lang;
+  return ({ en, ru, uz } as Record<string, typeof en>)[lang]?.api ?? en.api;
+}
+
 function defaultMessage(status: number): string {
+  const t = texts();
   switch (status) {
-    case 0: return "Can't reach the server. Is the backend running?";
-    case 401: return "Please sign in again.";
-    case 402: return "This is a Pro feature.";
-    case 404: return "Not found.";
-    case 429: return "You've reached today's render limit.";
-    default: return `Something went wrong (HTTP ${status}).`;
+    case 0: return t.offline;
+    case 401: return t.signIn;
+    case 402: return t.pro;
+    case 404: return t.notFound;
+    case 429: return t.limit;
+    default: return t.generic(status);
   }
 }
 
@@ -94,7 +104,7 @@ export async function uploadDemo(file: File, onProgress: (percent: number) => vo
       if (xhr.status >= 200 && xhr.status < 300) resolve(JSON.parse(xhr.responseText));
       else reject(new ApiError(xhr.status, messageFrom(xhr.status, xhr.responseText)));
     };
-    xhr.onerror = () => reject(new ApiError(0, "Upload failed. Check your connection and try again."));
+    xhr.onerror = () => reject(new ApiError(0, texts().uploadFailed));
     const form = new FormData();
     form.append("file", file);
     xhr.send(form);

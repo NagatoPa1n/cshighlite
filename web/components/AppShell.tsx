@@ -5,7 +5,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
 import type { Me } from "@/lib/types";
+import LanguageSwitcher from "./LanguageSwitcher";
 import { LogoMark } from "./Logo";
 
 interface MeContextValue {
@@ -22,23 +24,24 @@ export function useMe(): MeContextValue {
 }
 
 const NAV = [
-  { href: "/matches", label: "Matches", icon: <path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z" /> },
+  { href: "/matches", key: "matches", icon: <path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z" /> },
   {
     href: "/clips",
-    label: "Clips",
+    key: "clips",
     icon: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M10 9l5 3-5 3z" /></>,
   },
   {
     href: "/fragmovie",
-    label: "Highlite Reel",
+    key: "reel",
     icon: <><rect x="2" y="4" width="20" height="16" rx="2" /><path d="M2 9h20M7 4v5M12 4v5M17 4v5" /></>,
   },
-];
+] as const;
 
 /** Frame for signed-in pages: icon sidebar + top bar. Loads the player, sends signed-out visitors to /signin. */
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const { t } = useI18n();
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -63,9 +66,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="center-screen">
         <div className="card narrow">
-          <h2>Can&apos;t load your account</h2>
+          <h2>{t.shell.cantLoad}</h2>
           <p className="muted">{error}</p>
-          <button className="btn" onClick={() => location.reload()}>Try again</button>
+          <button className="btn" onClick={() => location.reload()}>{t.common.tryAgain}</button>
         </div>
       </div>
     );
@@ -74,7 +77,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (!me) {
     return (
       <div className="center-screen">
-        <div className="spinner" aria-label="Loading" />
+        <div className="spinner" aria-label={t.common.loading} />
       </div>
     );
   }
@@ -85,8 +88,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <MeContext.Provider value={{ me, setMe }}>
       <div className="app">
-        <nav className="sidebar" aria-label="Main">
-          <Link href="/matches" className="sidebar-logo" aria-label="CSHighlite home"><LogoMark /></Link>
+        <nav className="sidebar" aria-label={t.common.main}>
+          <Link href="/matches" className="sidebar-logo" aria-label={t.common.home}><LogoMark /></Link>
           {NAV.map((item) => (
             <Link
               key={item.href}
@@ -97,7 +100,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" strokeWidth="2" aria-hidden="true">
                 {item.icon}
               </svg>
-              {item.label}
+              {t.nav[item.key]}
             </Link>
           ))}
         </nav>
@@ -106,10 +109,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <header className="app-topbar">
             <span className="sync-status">
               <span className={me.autoImport ? "sync-dot" : "sync-dot off"} aria-hidden="true" />
-              {me.autoImport ? "Auto-import on" : "Auto-import off"}
-              {me.lastSyncedAt ? ` · synced with FACEIT ${timeAgo(me.lastSyncedAt)}` : " · not synced yet"}
+              {me.autoImport ? t.shell.autoImportOn : t.shell.autoImportOff}
+              {me.lastSyncedAt ? t.shell.synced(timeAgo(me.lastSyncedAt, t)) : t.shell.notSynced}
             </span>
             <div className="user">
+              <LanguageSwitcher />
               {me.avatarUrl ? (
                 <img className="avatar" src={me.avatarUrl} alt="" />
               ) : (
@@ -118,7 +122,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <span className="user-name">{me.nickname}</span>
               {me.plan === "PRO" && <span className="plan">PRO</span>}
               <button className="btn btn-ghost btn-sm" onClick={signOut} disabled={signingOut}>
-                Sign out
+                {t.shell.signOut}
               </button>
             </div>
           </header>

@@ -7,19 +7,16 @@ import ClipActions from "@/components/ClipActions";
 import DeleteClipButton from "@/components/DeleteClipButton";
 import StatusBadge from "@/components/StatusBadge";
 import { api } from "@/lib/api";
-import { RENDER_FINISHED, RENDER_STATUS, timeAgo } from "@/lib/format";
+import { RENDER_FINISHED, renderStatus, timeAgo } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
 import type { Render, RenderStatus } from "@/lib/types";
 
-const STEPS: { status: RenderStatus; label: string }[] = [
-  { status: "QUEUED", label: "Waiting for a render machine" },
-  { status: "RECORDING", label: "Recording in CS2" },
-  { status: "ENCODING", label: "Editing and encoding" },
-  { status: "DONE", label: "Ready to watch" },
-];
+const STEPS = ["QUEUED", "RECORDING", "ENCODING", "DONE"] as const;
 
 export default function RenderPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const { t } = useI18n();
   const [render, setRender] = useState<Render | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,23 +56,23 @@ export default function RenderPage() {
   if (error && !render) {
     return (
       <div className="empty">
-        <h3>Can&apos;t open this video</h3>
+        <h3>{t.render.cantOpen}</h3>
         <p className="muted">{error}</p>
-        <Link href="/clips" className="btn">My clips</Link>
+        <Link href="/clips" className="btn">{t.common.myClips}</Link>
       </div>
     );
   }
   if (!render) return <div className="spinner" />;
 
-  const status = RENDER_STATUS[render.status];
-  const stepIndex = STEPS.findIndex((s) => s.status === render.status);
+  const status = renderStatus(render.status, t);
+  const stepIndex = STEPS.findIndex((s) => s === render.status);
 
-  const kindLabel = render.kind === "FRAGMOVIE" ? "Highlite Reel" : "Clip";
+  const kindLabel = render.kind === "FRAGMOVIE" ? t.common.reel : t.common.clip;
   const done = render.status === "DONE" && !!render.videoUrl;
 
   return (
     <>
-      <Link href="/clips" className="back">← My clips</Link>
+      <Link href="/clips" className="back">← {t.common.myClips}</Link>
 
       <div className="clip-layout">
         <div className="clip-main">
@@ -85,25 +82,24 @@ export default function RenderPage() {
             </div>
           ) : render.status === "FAILED" ? (
             <div className="rendering">
-              <span className="rendering-title">This render failed</span>
-              <p className="muted">{render.error ?? "Something went wrong while making the video."}</p>
-              <Link href="/matches" className="btn btn-ghost">Try again from the match page</Link>
+              <span className="rendering-title">{t.render.failed}</span>
+              <p className="muted">{render.error ?? t.render.failedText}</p>
+              <Link href="/matches" className="btn btn-ghost">{t.render.tryAgain}</Link>
             </div>
           ) : (
             <div className="rendering">
-              <span className="rendering-title">Rendering your {kindLabel.toLowerCase()}…</span>
+              <span className="rendering-title">{render.kind === "FRAGMOVIE" ? t.render.renderingReel : t.render.renderingClip}</span>
               <div className="progress"><div style={{ width: `${render.progress}%` }} /></div>
               <span className="muted">
-                {STEPS[Math.max(stepIndex, 0)]?.label ?? status.label} · {render.progress}%
+                {stepIndex >= 0 ? t.render.steps[STEPS[stepIndex]] : status.label} · {render.progress}%
               </span>
             </div>
           )}
           <div>
             <p className="eyebrow">{kindLabel}</p>
-            <h1>{render.title || "Untitled"}</h1>
+            <h1>{render.title || t.common.untitled}</h1>
             <p className="muted">
-              Started {timeAgo(render.createdAt)} · {render.highlightIds.length} highlight
-              {render.highlightIds.length === 1 ? "" : "s"}
+              {t.render.started(timeAgo(render.createdAt, t), render.highlightIds.length)}
             </p>
           </div>
         </div>
@@ -111,30 +107,30 @@ export default function RenderPage() {
         <aside className="clip-side">
           {done ? (
             <div className="panel">
-              <h2>Download &amp; share</h2>
+              <h2>{t.render.downloadShare}</h2>
               <ClipActions render={render} />
             </div>
           ) : (
             <div className="panel">
               <div className="panel-head">
-                <h2>Progress</h2>
+                <h2>{t.render.progress}</h2>
                 <StatusBadge {...status} />
               </div>
               <ol className="steps-progress">
                 {STEPS.map((s, i) => (
-                  <li key={s.status} className={i < stepIndex ? "done" : i === stepIndex ? "current" : ""}>
+                  <li key={s} className={i < stepIndex ? "done" : i === stepIndex ? "current" : ""}>
                     <span className="step-dot">{i < stepIndex ? "✓" : i + 1}</span>
-                    {s.label}
+                    {t.render.steps[s]}
                   </li>
                 ))}
               </ol>
-              <p className="panel-note">You can leave this page; the video will appear in My clips when it&apos;s done.</p>
+              <p className="panel-note">{t.render.leave}</p>
             </div>
           )}
           <div className="panel">
-            <h2>More</h2>
-            <Link href="/matches" className="btn btn-ghost btn-block">Render more highlights</Link>
-            <Link href="/fragmovie" className="btn btn-ghost btn-block">Make a Highlite Reel</Link>
+            <h2>{t.render.more}</h2>
+            <Link href="/matches" className="btn btn-ghost btn-block">{t.render.renderMore}</Link>
+            <Link href="/fragmovie" className="btn btn-ghost btn-block">{t.render.makeReel}</Link>
             <DeleteClipButton render={render} onDeleted={() => router.push("/clips")} />
           </div>
         </aside>

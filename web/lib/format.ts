@@ -1,3 +1,4 @@
+import type { Dict } from "./i18n/en";
 import type { HighlightType, MatchStatus, RenderStatus } from "./types";
 
 const MAP_COLORS: Record<string, string> = {
@@ -13,8 +14,8 @@ const MAP_COLORS: Record<string, string> = {
 };
 
 /** "de_mirage" → "Mirage" */
-export function mapLabel(mapName: string | null): string {
-  if (!mapName) return "Unknown map";
+export function mapLabel(mapName: string | null, t?: Dict): string {
+  if (!mapName) return t?.errors.unknownMap ?? "Unknown map";
   const name = mapName.replace(/^(de|cs|ar)_/, "");
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
@@ -24,17 +25,17 @@ export function mapColor(mapName: string | null): string {
   return MAP_COLORS[key] ?? "#5b6170";
 }
 
-export function timeAgo(iso: string | null): string {
+export function timeAgo(iso: string | null, t: Dict): string {
   if (!iso) return "";
   const seconds = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
-  if (seconds < 60) return "just now";
+  if (seconds < 60) return t.time.justNow;
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 60) return t.time.minAgo(minutes);
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
+  if (hours < 24) return t.time.hoursAgo(hours);
   const days = Math.round(hours / 24);
-  if (days < 14) return `${days} d ago`;
-  return new Date(iso).toLocaleDateString();
+  if (days < 14) return t.time.daysAgo(days);
+  return new Date(iso).toLocaleDateString(t.dateLocale);
 }
 
 export function duration(seconds: number): string {
@@ -44,35 +45,43 @@ export function duration(seconds: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-export const MATCH_STATUS: Record<MatchStatus, { label: string; tone: string }> = {
-  NEW: { label: "Queued", tone: "busy" },
-  DOWNLOADING: { label: "Downloading demo", tone: "busy" },
-  PARSING: { label: "Finding highlights", tone: "busy" },
-  READY: { label: "Ready", tone: "ok" },
-  NO_DEMO: { label: "No demo", tone: "muted" },
-  FAILED: { label: "Failed", tone: "bad" },
+const MATCH_TONE: Record<MatchStatus, string> = {
+  NEW: "busy",
+  DOWNLOADING: "busy",
+  PARSING: "busy",
+  READY: "ok",
+  NO_DEMO: "muted",
+  FAILED: "bad",
 };
+
+export function matchStatus(status: MatchStatus, t: Dict): { label: string; tone: string } {
+  return { label: t.matchStatus[status], tone: MATCH_TONE[status] };
+}
 
 /** True when FACEIT refused the demo download because the app has no Downloads API access yet. */
 export function isDownloadsApiBlocked(error: string | null): boolean {
   return !!error && error.includes("403") && error.includes("/download/");
 }
 
-export function friendlyMatchError(error: string | null): string {
-  if (!error) return "Unknown error";
-  if (isDownloadsApiBlocked(error)) return "FACEIT demo downloads aren't enabled for this app yet";
+export function friendlyMatchError(error: string | null, t: Dict): string {
+  if (!error) return t.errors.unknown;
+  if (isDownloadsApiBlocked(error)) return t.errors.downloadsBlocked;
   return error.length > 90 ? error.slice(0, 90) + "…" : error;
 }
 
 export const MATCH_IN_PROGRESS = new Set<MatchStatus>(["NEW", "DOWNLOADING", "PARSING"]);
 
-export const RENDER_STATUS: Record<RenderStatus, { label: string; tone: string }> = {
-  QUEUED: { label: "Queued", tone: "busy" },
-  RECORDING: { label: "Recording", tone: "busy" },
-  ENCODING: { label: "Encoding", tone: "busy" },
-  DONE: { label: "Done", tone: "ok" },
-  FAILED: { label: "Failed", tone: "bad" },
+const RENDER_TONE: Record<RenderStatus, string> = {
+  QUEUED: "busy",
+  RECORDING: "busy",
+  ENCODING: "busy",
+  DONE: "ok",
+  FAILED: "bad",
 };
+
+export function renderStatus(status: RenderStatus, t: Dict): { label: string; tone: string } {
+  return { label: t.renderStatus[status], tone: RENDER_TONE[status] };
+}
 
 export const RENDER_FINISHED = new Set<RenderStatus>(["DONE", "FAILED"]);
 

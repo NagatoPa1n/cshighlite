@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/lib/i18n";
 import type { RenderOptions } from "@/lib/types";
 
 export const DEFAULT_CLIP_OPTIONS: RenderOptions = {
@@ -54,6 +57,8 @@ interface Props {
 }
 
 export default function RenderOptionsForm({ value, onChange, fragmovie }: Props) {
+  const { t } = useI18n();
+  const o = t.opts;
   const set = (changes: Partial<RenderOptions>) => onChange({ ...value, ...changes });
   // Changing one cinematic setting by hand turns the style into "Custom".
   const setLook = (changes: Partial<RenderOptions>) => set({ ...changes, style: "custom" });
@@ -64,59 +69,51 @@ export default function RenderOptionsForm({ value, onChange, fragmovie }: Props)
   return (
     <div className="options">
       <div className="field">
-        <span className="field-label">Format</span>
+        <span className="field-label">{o.format}</span>
         <div className="segmented">
           <button type="button" className={value.format === "16:9" ? "on" : ""} onClick={() => set({ format: "16:9" })}>
             16:9
           </button>
           <button type="button" className={value.format === "9:16" ? "on" : ""} onClick={() => set({ format: "9:16" })}>
-            9:16 · TikTok
+            {o.tiktok}
           </button>
         </div>
       </div>
 
       <div className="field">
-        <span className="field-label">Camera</span>
+        <span className="field-label">{o.camera}</span>
         <div className="segmented">
-          {([
-            ["pov", "My POV"],
-            ["enemy", "Enemy POV"],
-            ["killcam", "My POV + killcam"],
-          ] as const).map(([v, label]) => (
+          {(["pov", "enemy", "killcam"] as const).map((v) => (
             <button key={v} type="button" className={value.camera === v ? "on" : ""} onClick={() => set({ camera: v })}>
-              {label}
+              {o.cameras[v]}
             </button>
           ))}
         </div>
         {value.camera === "enemy" && (
-          <span className="field-hint">Each kill through the eyes of the player who dies.</span>
+          <span className="field-hint">{o.enemyHint}</span>
         )}
         {value.camera === "killcam" && (
-          <span className="field-hint">Your POV, and after each kill a replay from the enemy&apos;s eyes.</span>
+          <span className="field-hint">{o.killcamHint}</span>
         )}
         {value.camera !== "pov" && (
-          <span className="field-hint">Matches imported before today use your POV until you press Re-scan on the Matches page.</span>
+          <span className="field-hint">{o.oldMatchHint}</span>
         )}
       </div>
 
       <div className="field">
-        <span className="field-label">Quality</span>
+        <span className="field-label">{o.quality}</span>
         <div className="segmented">
-          {([
-            ["hd", "HD · 720p"],
-            ["fhd", "Full HD · 1080p"],
-            ["2k", "2K · 1440p"],
-          ] as const).map(([v, label]) => (
+          {(["hd", "fhd", "2k"] as const).map((v) => (
             <button key={v} type="button" className={value.quality === v ? "on" : ""} onClick={() => set({ quality: v })}>
-              {label}
+              {o.qualities[v]}
             </button>
           ))}
         </div>
-        {value.quality === "2k" && <span className="field-hint">Bigger file and a longer render.</span>}
+        {value.quality === "2k" && <span className="field-hint">{o.bigger}</span>}
       </div>
 
       <div className="field">
-        <span className="field-label">Frame rate</span>
+        <span className="field-label">{o.frameRate}</span>
         <div className="segmented">
           {([60, 90, 120] as const).map((v) => (
             <button key={v} type="button" className={value.fps === v ? "on" : ""} onClick={() => set({ fps: v })}>
@@ -127,136 +124,114 @@ export default function RenderOptionsForm({ value, onChange, fragmovie }: Props)
       </div>
 
       <div className="field">
-        <span className="field-label">Slow motion</span>
+        <span className="field-label">{o.slowMotion}</span>
         <div className="segmented">
-          {([
-            ["last", "Last kill"],
-            ["all", "Every kill"],
-            ["off", "Off"],
-          ] as const).map(([v, label]) => (
+          {(["last", "all", "off"] as const).map((v) => (
             <button key={v} type="button" className={value.slowMotion === v ? "on" : ""} onClick={() => set({ slowMotion: v })}>
-              {label}
+              {o.slow[v]}
             </button>
           ))}
         </div>
       </div>
 
       <div className="field">
-        <span className="field-label">Voice chat</span>
+        <span className="field-label">{o.voice}</span>
         <div className="segmented">
-          {([
-            ["team", "My team"],
-            ["all", "All players"],
-            ["off", "Off"],
-          ] as const).map(([v, label]) => (
+          {(["team", "all", "off"] as const).map((v) => (
             <button key={v} type="button" className={value.voice === v ? "on" : ""} onClick={() => set(v === "off" ? { voice: v, subtitles: "off" } : { voice: v })}>
-              {label}
+              {o.voices[v]}
             </button>
           ))}
         </div>
       </div>
 
       <div className="field">
-        <span className="field-label">Voice chat subtitles</span>
+        <span className="field-label">{o.subtitles}</span>
         <div className="segmented">
-          {([
-            ["off", "Off"],
-            ["original", "Original"],
-            ["en", "English"],
-            ["ru", "Русский"],
-          ] as const).map(([v, label]) => (
+          {(["off", "original", "en", "ru"] as const).map((v) => (
             <button key={v} type="button" className={(value.subtitles ?? "off") === v ? "on" : ""}
                     disabled={value.voice === "off" && v !== "off"} onClick={() => set({ subtitles: v })}>
-              {label}
+              {o.subs[v]}
             </button>
           ))}
         </div>
         <span className="field-hint">
           {value.voice === "off"
-            ? "Turn voice chat on to get subtitles."
-            : "What players say, with their names. Original keeps the language they spoke."}
+            ? o.subsOff
+            : o.subsHint}
         </span>
       </div>
 
       <div className="field-row">
         {fragmovie && (
           <label className="field">
-            <span className="field-label">Music</span>
+            <span className="field-label">{o.music}</span>
             <select value={value.music} onChange={(e) => set({ music: e.target.value })}>
-              <option value="track-1">Track 1 · Hard</option>
-              <option value="track-2">Track 2 · Phonk</option>
-              <option value="track-3">Track 3 · Chill</option>
-              <option value="none">No music</option>
+              {["track-1", "track-2", "track-3", "none"].map((v) => <option key={v} value={v}>{o.tracks[v]}</option>)}
             </select>
           </label>
         )}
         <label className="field">
-          <span className="field-label">Style</span>
+          <span className="field-label">{o.style}</span>
           <select value={value.style ?? (fragmovie ? "hype" : "clean")} onChange={(e) => pickStyle(e.target.value)}>
-            <option value="cinematic">Cinematic</option>
-            <option value="hype">Hype</option>
-            <option value="clean">Clean</option>
-            <option value="custom" disabled={value.style !== "custom"}>Custom</option>
+            <option value="cinematic">{o.styles.cinematic}</option>
+            <option value="hype">{o.styles.hype}</option>
+            <option value="clean">{o.styles.clean}</option>
+            <option value="custom" disabled={value.style !== "custom"}>{o.styles.custom}</option>
           </select>
         </label>
         {fragmovie && (
           <label className="field">
-            <span className="field-label">Transition</span>
+            <span className="field-label">{o.transition}</span>
             <select value={value.transition} onChange={(e) => setLook({ transition: e.target.value })}>
-              <option value="whip">Whip blur</option>
-              <option value="flash">Flash</option>
-              <option value="zoom">Zoom</option>
-              <option value="slide">Slide</option>
-              <option value="fade">Fade</option>
-              <option value="cut">Hard cut</option>
+              {(["whip", "flash", "zoom", "slide", "fade", "cut"] as const).map((v) => (
+                <option key={v} value={v}>{o.transitions[v]}</option>
+              ))}
             </select>
           </label>
         )}
         <label className="field">
-          <span className="field-label">Color grade</span>
+          <span className="field-label">{o.grade}</span>
           <select value={value.grade ?? "natural"} onChange={(e) => setLook({ grade: e.target.value })}>
-            <option value="natural">Natural</option>
-            <option value="punchy">Punchy</option>
-            <option value="teal-orange">Teal &amp; orange</option>
-            <option value="warm">Warm</option>
-            <option value="cold">Cold</option>
-            <option value="bw">Black &amp; white</option>
+            {(["natural", "punchy", "teal-orange", "warm", "cold", "bw"] as const).map((v) => (
+              <option key={v} value={v}>{o.grades[v]}</option>
+            ))}
           </select>
         </label>
       </div>
 
       <fieldset className="toggles cine-toggles">
-        <legend className="field-label">Cinematic</legend>
+        <legend className="field-label">{o.cinematic}</legend>
         <label className="toggle">
           <input type="checkbox" checked={!!value.speedRamp} onChange={(e) => setLook({ speedRamp: e.target.checked })} />
-          <span>Speed ramps <small>fast into the kill, slow-mo on the shot</small></span>
+          <span>{o.speedRamp} <small>{o.speedRampHint}</small></span>
         </label>
         {fragmovie && (
           <label className="toggle">
             <input type="checkbox" checked={!!value.beatSync} onChange={(e) => setLook({ beatSync: e.target.checked })} />
-            <span>Cuts on the beat <small>needs music</small></span>
+            <span>{o.beatSync} <small>{o.beatSyncHint}</small></span>
           </label>
         )}
         <label className="toggle">
           <input type="checkbox" checked={!!value.motionBlur} onChange={(e) => setLook({ motionBlur: e.target.checked })} />
-          <span>Motion blur <small>smoother, takes longer to record</small></span>
+          <span>{o.motionBlur} <small>{o.motionBlurHint}</small></span>
         </label>
         <label className="toggle">
           <input type="checkbox" checked={!!value.letterbox} disabled={value.format === "9:16"}
                  onChange={(e) => setLook({ letterbox: e.target.checked })} />
-          <span>Black bars <small>{value.format === "9:16" ? "16:9 only" : "widescreen movie look"}</small></span>
+          <span>{o.letterbox} <small>{value.format === "9:16" ? o.letterbox916 : o.letterboxHint}</small></span>
         </label>
         {fragmovie && (
           <label className="toggle">
             <input type="checkbox" checked={!!value.intro} onChange={(e) => setLook({ intro: e.target.checked })} />
-            <span>Intro title card <small>your title, name and level</small></span>
+            <span>{o.intro} <small>{o.introHint}</small></span>
           </label>
         )}
         <label className="toggle">
           <input type="checkbox" checked={!!value.nameTags} onChange={(e) => setLook({ nameTags: e.target.checked })} />
           <span>
-            {fragmovie ? "Name tags" : "Name tag"}{" "}
-            <small>{fragmovie ? "player, play and map on each clip" : "player, play and map at the start"}</small>
+            {fragmovie ? o.nameTags : o.nameTag}{" "}
+            <small>{fragmovie ? o.nameTagsHint : o.nameTagHint}</small>
           </span>
         </label>
       </fieldset>
@@ -264,11 +239,11 @@ export default function RenderOptionsForm({ value, onChange, fragmovie }: Props)
       <div className="toggles">
         <label className="toggle">
           <input type="checkbox" checked={value.killfeed} onChange={(e) => set({ killfeed: e.target.checked })} />
-          <span>Show killfeed</span>
+          <span>{o.killfeed}</span>
         </label>
         <label className="toggle">
           <input type="checkbox" checked={value.hideHud} onChange={(e) => set({ hideHud: e.target.checked })} />
-          <span>Hide HUD</span>
+          <span>{o.hideHud}</span>
         </label>
       </div>
     </div>

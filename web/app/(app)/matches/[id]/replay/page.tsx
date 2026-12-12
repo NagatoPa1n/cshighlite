@@ -7,6 +7,7 @@ import { useMe } from "@/components/AppShell";
 import ReplayViewer from "@/components/ReplayViewer";
 import { api, ApiError } from "@/lib/api";
 import { mapLabel } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
 import type { CutRequest, Highlight, Match, RenderOptions, Replay } from "@/lib/types";
 
 export default function ReplayPage() {
@@ -22,6 +23,7 @@ function ReplayPageInner() {
   const search = useSearchParams();
   const router = useRouter();
   const { me } = useMe();
+  const { t } = useI18n();
   const [match, setMatch] = useState<Match | null>(null);
   const [replay, setReplay] = useState<Replay | null>(null);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
@@ -34,7 +36,7 @@ function ReplayPageInner() {
     api.replay(id)
       .then((r) => {
         if (gone) return;
-        if (!r.rounds?.length) setError({ missing: true, message: "This demo has no rounds to show." });
+        if (!r.rounds?.length) setError({ missing: true, message: "" });
         else setReplay(r);
       })
       .catch((e) => !gone && setError({ missing: e instanceof ApiError && e.status === 404, message: e.message }));
@@ -55,11 +57,11 @@ function ReplayPageInner() {
 
   return (
     <>
-      <Link href={`/matches/${id}`} className="back">← Match room</Link>
+      <Link href={`/matches/${id}`} className="back">{t.replayPage.back}</Link>
       <div className="rp-head">
         <div>
-          <p className="eyebrow">2D replay</p>
-          <h1>{mapLabel(match?.mapName ?? replay?.map ?? null)}</h1>
+          <p className="eyebrow">{t.replayPage.eyebrow}</p>
+          <h1>{mapLabel(match?.mapName ?? replay?.map ?? null, t)}</h1>
         </div>
         {match?.score1 != null && match?.score2 != null && (
           <span className="hero-score-nums">
@@ -74,15 +76,15 @@ function ReplayPageInner() {
         <div className="empty">
           {error.missing ? (
             <>
-              <h3>No 2D replay for this match yet</h3>
+              <h3>{t.replayPage.noReplay}</h3>
               <p className="muted">
-                Matches parsed before the 2D replay existed don&apos;t have one. Press <b>Re-scan</b> on{" "}
-                <Link href="/matches">Match history</Link> and open this page again in a minute.
+                {t.replayPage.noReplayText} <b>{t.replayPage.rescan}</b> {t.replayPage.on}{" "}
+                <Link href="/matches">{t.common.matchHistory}</Link> {t.replayPage.noReplayEnd}
               </p>
             </>
           ) : (
             <>
-              <h3>Can&apos;t load the replay</h3>
+              <h3>{t.replayPage.cantLoad}</h3>
               <p className="muted">{error.message}</p>
             </>
           )}

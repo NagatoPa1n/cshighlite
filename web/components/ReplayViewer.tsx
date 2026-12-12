@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import RenderOptionsForm, { DEFAULT_CLIP_STYLE_OPTIONS } from "@/components/RenderOptionsForm";
+import { useI18n } from "@/lib/i18n";
+import { highlightTitle } from "@/lib/i18n/highlight";
 import { MAP_OVERVIEWS, radarImageUrl } from "@/lib/maps";
 import type { CutRequest, Highlight, RenderOptions, Replay, ReplayRound } from "@/lib/types";
 
@@ -52,6 +54,8 @@ function countedRounds(rounds: ReplayRound[]): ReplayRound[] {
 }
 
 export default function ReplayViewer({ replay, matchId, mySteamId, highlights, initialRound, onRenderCut }: Props) {
+  const { t: tx } = useI18n();
+  const rv = tx.rv;
   const rounds = useMemo(() => countedRounds(replay.rounds), [replay.rounds]);
   const [roundIdx, setRoundIdx] = useState(() => {
     const i = rounds.findIndex((r) => r.n === initialRound);
@@ -157,7 +161,7 @@ export default function ReplayViewer({ replay, matchId, mySteamId, highlights, i
     }
   }
 
-  const name = (i: number) => (i >= 0 ? replay.players[i]?.name ?? "?" : "World");
+  const name = (i: number) => (i >= 0 ? replay.players[i]?.name ?? "?" : rv.world);
   const teamOf = (i: number) => round.players.find((p) => p.p === i)?.team;
 
   // ---- cutting a clip ----
@@ -229,7 +233,7 @@ export default function ReplayViewer({ replay, matchId, mySteamId, highlights, i
 
   return (
     <div className="rp" onKeyDown={onKey}>
-      <div className="rp-rounds" aria-label="Rounds">
+      <div className="rp-rounds" aria-label={rv.rounds}>
         {rounds.map((r, i) => {
           const mine = myTeam(r);
           const good = mine ? r.winner === mine : r.winner === "CT";
@@ -240,15 +244,15 @@ export default function ReplayViewer({ replay, matchId, mySteamId, highlights, i
               className={`rp-round ${good ? "won" : "lost"} ${mine ? "" : "neutral"} ${i === roundIdx ? "on" : ""}`}
               onClick={() => goToRound(i)}
               aria-pressed={i === roundIdx}
-              aria-label={`Round ${r.n}, ${r.winner} won${highlightRounds.has(r.n) ? ", has your highlight" : ""}`}
-              title={`Round ${r.n} · ${r.winner === "T" ? "Terrorists" : "Counter-Terrorists"} won`}
+              aria-label={rv.roundAria(r.n, r.winner === "T" ? rv.t : rv.ct, highlightRounds.has(r.n))}
+              title={rv.roundTitle(r.n, r.winner === "T" ? rv.t : rv.ct)}
             >
               {r.n}
               {highlightRounds.has(r.n) && <span className="rp-round-dot" />}
             </button>
           );
         })}
-        <span className="rp-legend"><span className="rp-round-dot static" />has your highlight</span>
+        <span className="rp-legend"><span className="rp-round-dot static" />{rv.legend}</span>
       </div>
 
       <div className="rp-main">
@@ -261,17 +265,17 @@ export default function ReplayViewer({ replay, matchId, mySteamId, highlights, i
               width={SIZE}
               height={SIZE}
               role="img"
-              aria-label={`Top-down map of round ${round.n}: player positions, grenades and the bomb`}
+              aria-label={rv.mapAria(round.n)}
             />
             <div className="rp-clock">
-              <span>{planted ? "Bomb" : "Round " + round.n}</span>
+              <span>{planted ? rv.bomb : tx.common.round(round.n)}</span>
               <b className={planted ? "bomb" : ""}>{clock}</b>
             </div>
-            <div className="rp-feed" aria-label="Kill feed">
+            <div className="rp-feed" aria-label={rv.killFeed}>
               {feed.map((k, i) => (
                 <div key={`${k.tick}-${i}`} className={`rp-kill ${k.a === me && me >= 0 ? "mine" : ""}`}>
                   <b style={{ color: teamOf(k.a) === "T" ? T_COLOR : CT_COLOR }}>{name(k.a)}</b>
-                  <span className="rp-weapon">{k.w}{k.hs ? " · HS" : ""}{k.wb ? " · wall" : ""}</span>
+                  <span className="rp-weapon">{k.w}{k.hs ? " · HS" : ""}{k.wb ? ` · ${rv.wall}` : ""}</span>
                   <b style={{ color: teamOf(k.v) === "T" ? T_COLOR : CT_COLOR }}>{name(k.v)}</b>
                 </div>
               ))}
@@ -279,29 +283,29 @@ export default function ReplayViewer({ replay, matchId, mySteamId, highlights, i
             {t >= length && (
               <div className="rp-result">
                 <b style={{ color: round.winner === "T" ? T_COLOR : CT_COLOR }}>
-                  {round.winner === "T" ? "Terrorists win" : "Counter-Terrorists win"}
+                  {round.winner === "T" ? rv.tWin : rv.ctWin}
                 </b>
               </div>
             )}
           </div>
 
-          <section className="rp-controls panel" aria-label="Replay controls">
+          <section className="rp-controls panel" aria-label={rv.controls}>
             <div className="rp-track" ref={trackRef}>
               <div className="rp-track-line" />
               {cut && (
                 <>
                   <div className="rp-cut-range" style={{ left: `${(cut.from / length) * 100}%`, width: `${((cut.to - cut.from) / length) * 100}%` }} />
                   <button type="button" className="rp-cut-handle" style={{ left: `${(cut.from / length) * 100}%` }}
-                          aria-label={`Clip start ${clockText(cut.from / tr)}`} title="Drag to move the start" {...dragProps("from")} />
+                          aria-label={rv.clipStart(clockText(cut.from / tr))} title={rv.dragStart} {...dragProps("from")} />
                   <button type="button" className="rp-cut-handle" style={{ left: `${(cut.to / length) * 100}%` }}
-                          aria-label={`Clip end ${clockText(cut.to / tr)}`} title="Drag to move the end" {...dragProps("to")} />
+                          aria-label={rv.clipEnd(clockText(cut.to / tr))} title={rv.dragEnd} {...dragProps("to")} />
                 </>
               )}
               {band && !cut && (
                 <div
                   className="rp-band"
                   style={{ left: `${(band.from / length) * 100}%`, width: `${((band.to - band.from) / length) * 100}%` }}
-                  title="Your highlight"
+                  title={rv.yourHighlight}
                 />
               )}
               {round.kills.map((k, i) => (
@@ -309,11 +313,11 @@ export default function ReplayViewer({ replay, matchId, mySteamId, highlights, i
                   key={i}
                   className="rp-mark"
                   style={{ left: `${((k.tick - round.start) / length) * 100}%`, background: teamOf(k.a) === "T" ? T_COLOR : CT_COLOR }}
-                  title={`${name(k.a)} killed ${name(k.v)}`}
+                  title={rv.killed(name(k.a), name(k.v))}
                 />
               ))}
               {round.bomb && (
-                <span className="rp-mark bomb" style={{ left: `${((round.bomb.plant - round.start) / length) * 100}%` }} title="Bomb planted" />
+                <span className="rp-mark bomb" style={{ left: `${((round.bomb.plant - round.start) / length) * 100}%` }} title={rv.bombPlanted} />
               )}
             </div>
             <input
@@ -323,11 +327,11 @@ export default function ReplayViewer({ replay, matchId, mySteamId, highlights, i
               step={1}
               value={Math.round(t)}
               onChange={(e) => setT(Number(e.target.value))}
-              aria-label="Round time"
+              aria-label={rv.roundTime}
               className="rp-range"
             />
             <div className="rp-buttons">
-              <button type="button" className="rp-icon" onClick={() => goToRound(roundIdx - 1)} disabled={roundIdx === 0} aria-label="Previous round">
+              <button type="button" className="rp-icon" onClick={() => goToRound(roundIdx - 1)} disabled={roundIdx === 0} aria-label={rv.prevRound}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M18 6L9 12l9 6zM6 6v12" /></svg>
               </button>
               <button
@@ -337,7 +341,7 @@ export default function ReplayViewer({ replay, matchId, mySteamId, highlights, i
                   if (t >= length) setT(0);
                   setPlaying((p) => !p);
                 }}
-                aria-label={playing ? "Pause" : "Play"}
+                aria-label={playing ? rv.pause : rv.play}
               >
                 {playing ? (
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" /><rect x="14" y="5" width="4" height="14" /></svg>
@@ -345,7 +349,7 @@ export default function ReplayViewer({ replay, matchId, mySteamId, highlights, i
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z" /></svg>
                 )}
               </button>
-              <button type="button" className="rp-icon" onClick={() => goToRound(roundIdx + 1)} disabled={roundIdx === rounds.length - 1} aria-label="Next round">
+              <button type="button" className="rp-icon" onClick={() => goToRound(roundIdx + 1)} disabled={roundIdx === rounds.length - 1} aria-label={rv.nextRound}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l9 6-9 6zM18 6v12" /></svg>
               </button>
               <span className="rp-time">{clockText(t / replay.tickRate)} / {clockText(length / replay.tickRate)}</span>
@@ -355,10 +359,10 @@ export default function ReplayViewer({ replay, matchId, mySteamId, highlights, i
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                     <circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12" />
                   </svg>
-                  {cut ? "Cancel cut" : "Cut a clip"}
+                  {cut ? rv.cancelCut : rv.cut}
                 </button>
               )}
-              <div className="rp-speeds" role="group" aria-label="Speed">
+              <div className="rp-speeds" role="group" aria-label={rv.speed}>
                 {SPEEDS.map((s) => (
                   <button key={s} type="button" className={speed === s ? "on" : ""} aria-pressed={speed === s} onClick={() => setSpeed(s)}>
                     {s}×
@@ -369,54 +373,54 @@ export default function ReplayViewer({ replay, matchId, mySteamId, highlights, i
           </section>
 
           {cut && onRenderCut && (
-            <section className="rp-cut-panel panel" aria-label="Cut a clip">
+            <section className="rp-cut-panel panel" aria-label={rv.cut}>
               <div className="rp-cut-head">
-                <h2>Cut a clip</h2>
-                <span className="muted small">Round {round.n} · drag the handles on the timeline or use the buttons</span>
+                <h2>{rv.cut}</h2>
+                <span className="muted small">{rv.cutHint(round.n)}</span>
               </div>
               <div className="rp-cut-times">
                 {(["from", "to"] as const).map((edge) => (
                   <div key={edge} className="rp-cut-time">
-                    <span>{edge === "from" ? "Start" : "End"}</span>
+                    <span>{edge === "from" ? rv.start : rv.end}</span>
                     <b>{clockText(cut[edge] / tr)}</b>
                     <div className="rp-nudge">
-                      <button type="button" onClick={() => setCutEdge(edge, cut[edge] - tr)} aria-label={`${edge === "from" ? "Start" : "End"} 1 second earlier`}>−1s</button>
-                      <button type="button" onClick={() => setCutEdge(edge, t)}>Set to now</button>
-                      <button type="button" onClick={() => setCutEdge(edge, cut[edge] + tr)} aria-label={`${edge === "from" ? "Start" : "End"} 1 second later`}>+1s</button>
+                      <button type="button" onClick={() => setCutEdge(edge, cut[edge] - tr)} aria-label={rv.earlier(edge === "from" ? rv.start : rv.end)}>{rv.minus1}</button>
+                      <button type="button" onClick={() => setCutEdge(edge, t)}>{rv.setNow}</button>
+                      <button type="button" onClick={() => setCutEdge(edge, cut[edge] + tr)} aria-label={rv.later(edge === "from" ? rv.start : rv.end)}>{rv.plus1}</button>
                     </div>
                   </div>
                 ))}
                 <div className="rp-cut-time">
-                  <span>Length</span>
-                  <b className={cutValid ? "" : "bad"}>{Math.round(cutSeconds)} s</b>
-                  <span className="rp-cut-kills">{povKills} kill{povKills === 1 ? "" : "s"} in the cut</span>
+                  <span>{rv.length}</span>
+                  <b className={cutValid ? "" : "bad"}>{Math.round(cutSeconds)} {tx.common.seconds}</b>
+                  <span className="rp-cut-kills">{rv.killsInCut(povKills)}</span>
                 </div>
               </div>
-              {!cutValid && <p className="rp-cut-warn">A clip must be {CUT_MIN_SECONDS}–{CUT_MAX_SECONDS} seconds long.</p>}
+              {!cutValid && <p className="rp-cut-warn">{rv.cutWarn(CUT_MIN_SECONDS, CUT_MAX_SECONDS)}</p>}
               <div className="rp-cut-fields">
                 <label className="field">
-                  <span className="field-label">Whose eyes</span>
+                  <span className="field-label">{rv.whoseEyes}</span>
                   <select value={povIdx} onChange={(e) => setPovIdx(Number(e.target.value))}>
                     {round.players.map((rp) => (
                       <option key={rp.p} value={rp.p}>
-                        {replay.players[rp.p]?.name ?? "?"} · {rp.team}{rp.p === me ? " (you)" : ""}
+                        {replay.players[rp.p]?.name ?? "?"} · {rp.team}{rp.p === me ? rv.you : ""}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label className="field">
-                  <span className="field-label">Title (optional)</span>
-                  <input value={cutTitle} maxLength={120} onChange={(e) => setCutTitle(e.target.value)} placeholder={`Round ${round.n} cut`} />
+                  <span className="field-label">{rv.title}</span>
+                  <input value={cutTitle} maxLength={120} onChange={(e) => setCutTitle(e.target.value)} placeholder={rv.titlePlaceholder(round.n)} />
                 </label>
               </div>
               <RenderOptionsForm value={cutOptions} onChange={setCutOptions} />
               {cutError && <div className="alert alert-bad">{cutError}</div>}
               <div className="rp-cut-actions">
                 <button type="button" className="btn btn-ghost" onClick={() => { setT(cut.from); setPlaying(true); }}>
-                  Preview cut
+                  {rv.preview}
                 </button>
                 <button type="button" className="btn" onClick={renderCut} disabled={!cutValid || cutBusy || povIdx < 0}>
-                  {cutBusy ? "Starting…" : "Render this clip"}
+                  {cutBusy ? tx.common.starting : rv.renderThis}
                 </button>
               </div>
             </section>
@@ -425,16 +429,16 @@ export default function ReplayViewer({ replay, matchId, mySteamId, highlights, i
           {jumps.length > 0 && (
             <section className="rp-jumps">
               <div className="rp-jumps-head">
-                <h2>Jump to your highlights</h2>
-                <Link href={`/matches/${matchId}`} className="btn btn-sm">Make clips</Link>
+                <h2>{rv.jump}</h2>
+                <Link href={`/matches/${matchId}`} className="btn btn-sm">{rv.makeClips}</Link>
               </div>
               <div className="rp-jump-list">
                 {jumps.map(({ h, idx, at }) => (
                   <button key={h.id} type="button" className={`rp-jump ${idx === roundIdx ? "on" : ""}`} onClick={() => goToRound(idx, at, true)}>
                     <span className={`rp-jump-tag ${h.type === "ACE" ? "ace" : ""}`}>{h.label}</span>
                     <span className="rp-jump-text">
-                      <b>{h.title}</b>
-                      <span>Round {h.round}</span>
+                      <b>{highlightTitle(h.title, tx)}</b>
+                      <span>{tx.common.round(h.round)}</span>
                     </span>
                   </button>
                 ))}
@@ -454,22 +458,23 @@ export default function ReplayViewer({ replay, matchId, mySteamId, highlights, i
 function TeamPanel({ title, color, side, round, state, replay, me }: {
   title: string; color: string; side: string; round: ReplayRound; state: PlayerState[]; replay: Replay; me: number;
 }) {
+  const { t: tx } = useI18n();
   const rows = round.players.map((rp, i) => ({ rp, s: state[i] })).filter(({ rp }) => rp.team === side);
   return (
-    <section className="rp-team" aria-label={side === "T" ? "Terrorists" : "Counter-Terrorists"}>
-      <h2 style={{ color }}>{title === "T" ? "Terrorists" : "Counter-Terrorists"}</h2>
+    <section className="rp-team" aria-label={side === "T" ? tx.rv.t : tx.rv.ct}>
+      <h2 style={{ color }}>{title === "T" ? tx.rv.t : tx.rv.ct}</h2>
       {rows.map(({ rp, s }) => {
         const you = rp.p === me;
         const hp = s?.hp ?? 0;
         return (
           <div key={rp.p} className={`rp-player ${you ? "you" : ""} ${hp > 0 ? "" : "dead"}`}>
             <div className="rp-player-top">
-              <b>{replay.players[rp.p]?.name ?? "?"}{you ? " (you)" : ""}</b>
-              <span>${rp.money.toLocaleString("en-US")}</span>
+              <b>{replay.players[rp.p]?.name ?? "?"}{you ? tx.rv.you : ""}</b>
+              <span>${rp.money.toLocaleString(tx.dateLocale)}</span>
             </div>
             <div className="rp-hp"><div style={{ width: `${hp}%`, background: hp > 30 ? color : "#e5484d" }} /></div>
             <div className="rp-player-bottom">
-              <span>{hp > 0 ? (s?.weapon ?? "") : "Dead"}{s?.bomb ? " · C4" : ""}</span>
+              <span>{hp > 0 ? (s?.weapon ?? "") : tx.rv.dead}{s?.bomb ? " · C4" : ""}</span>
               <span>{hp > 0 ? `${hp} HP` : ""}</span>
             </div>
           </div>

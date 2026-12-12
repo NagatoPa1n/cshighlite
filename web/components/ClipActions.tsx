@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "@/lib/i18n";
 import type { Render } from "@/lib/types";
 
 type Target = "telegram" | "instagram" | "native";
@@ -17,6 +18,7 @@ type Target = "telegram" | "instagram" | "native";
  * Instagram gets the video downloaded with a hint (Instagram can't receive posts from a website).
  */
 export default function ClipActions({ render, compact = false }: { render: Render; compact?: boolean }) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState<Target | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -45,8 +47,8 @@ export default function ClipActions({ render, compact = false }: { render: Rende
 
   if (render.status !== "DONE" || !render.videoUrl) return null;
   const videoUrl = render.videoUrl;
-  const title = render.title || "My CS2 highlight";
-  const text = `${title} - made with CSHighlite`;
+  const title = render.title || t.share.defaultTitle;
+  const text = t.share.madeWith(title);
 
   async function shareFile(): Promise<boolean> {
     if (typeof navigator === "undefined" || !navigator.canShare) return false;
@@ -84,7 +86,7 @@ export default function ClipActions({ render, compact = false }: { render: Rende
         window.open(url, "_blank", "noopener,noreferrer");
       } else if (target === "instagram") {
         download();
-        setHint("Instagram can't take posts from a website. The video is downloading: post it from the Instagram app or instagram.com.");
+        setHint(t.share.instagramHint);
         window.open("https://www.instagram.com/", "_blank", "noopener,noreferrer");
       } else {
         try {
@@ -103,10 +105,10 @@ export default function ClipActions({ render, compact = false }: { render: Rende
     try {
       await navigator.clipboard.writeText(videoUrl);
       setCopied(true);
-      setHint("Link copied. It works for a few hours; download the video to keep it.");
+      setHint(t.share.copiedHint);
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      setHint("Couldn't copy the link. Download the video instead.");
+      setHint(t.share.copyFailed);
     }
   }
 
@@ -126,10 +128,10 @@ export default function ClipActions({ render, compact = false }: { render: Rende
                    className="share-telegram" onClick={() => share("telegram")} />
       <ShareOption icon={<InstagramIcon />} label="Instagram" busy={busy === "instagram"} disabled={busy !== null}
                    className="share-instagram" onClick={() => share("instagram")} />
-      <ShareOption icon={copied ? <CheckIcon /> : <LinkIcon />} label={copied ? "Link copied" : "Copy link"}
+      <ShareOption icon={copied ? <CheckIcon /> : <LinkIcon />} label={copied ? t.share.copied : t.share.copy}
                    disabled={busy !== null} onClick={copyLink} />
       {canNativeShare && (
-        <ShareOption icon={<ShareIcon />} label="More…" busy={busy === "native"} disabled={busy !== null}
+        <ShareOption icon={<ShareIcon />} label={t.share.more} busy={busy === "native"} disabled={busy !== null}
                      onClick={() => share("native")} />
       )}
     </>
@@ -140,17 +142,17 @@ export default function ClipActions({ render, compact = false }: { render: Rende
       <div className="clip-actions compact">
         <div className="clip-actions-row">
           <button type="button" className="btn btn-sm" onClick={download}>
-            <DownloadIcon /> Download
+            <DownloadIcon /> {t.share.download}
           </button>
           <div className="share-wrap" ref={menuRef}>
             <button type="button" className={menuOpen ? "btn btn-ghost btn-sm share-btn open" : "btn btn-ghost btn-sm share-btn"}
                     onClick={() => setMenuOpen((o) => !o)} aria-haspopup="menu" aria-expanded={menuOpen}
-                    title="Share" aria-label="Share" disabled={busy !== null}>
+                    title={t.share.share} aria-label={t.share.share} disabled={busy !== null}>
               {busy ? <span className="spinner-sm" aria-hidden="true" /> : <ShareIcon />}
             </button>
             {menuOpen && (
-              <div className="share-menu" role="menu" aria-label="Share">
-                <span className="share-menu-title">Share video</span>
+              <div className="share-menu" role="menu" aria-label={t.share.share}>
+                <span className="share-menu-title">{t.share.shareVideo}</span>
                 {options}
               </div>
             )}
@@ -164,9 +166,9 @@ export default function ClipActions({ render, compact = false }: { render: Rende
   return (
     <div className="clip-actions">
       <button type="button" className="btn btn-lg btn-block" onClick={download}>
-        <DownloadIcon /> Download MP4
+        <DownloadIcon /> {t.share.downloadMp4}
       </button>
-      <span className="share-label">Share</span>
+      <span className="share-label">{t.share.share}</span>
       <div className="share-grid">{options}</div>
       {hint && <p className="muted small clip-actions-hint">{hint}</p>}
     </div>
@@ -176,10 +178,11 @@ export default function ClipActions({ render, compact = false }: { render: Rende
 function ShareOption({ icon, label, onClick, busy, disabled, className = "" }: {
   icon: React.ReactNode; label: string; onClick: () => void; busy?: boolean; disabled?: boolean; className?: string;
 }) {
+  const { t } = useI18n();
   return (
     <button type="button" role="menuitem" className={`share-option ${className}`} onClick={onClick} disabled={disabled}>
       <span className="share-option-icon">{icon}</span>
-      <span>{busy ? "Preparing…" : label}</span>
+      <span>{busy ? t.share.preparing : label}</span>
     </button>
   );
 }

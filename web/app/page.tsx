@@ -2,23 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
 import Logo from "@/components/Logo";
 import { api, signInUrl } from "@/lib/api";
-
-const STEPS = [
-  { n: "01", title: "Sign in with FACEIT", text: "Your recent CS2 matches are imported automatically. No match links to paste." },
-  { n: "02", title: "We find your plays", text: "Every demo is read round by round for aces, 4Ks, clutches, entry frags and special kills." },
-  { n: "03", title: "Get your clips", text: "Pick your moments, choose 16:9 or vertical, and download or share in one click." },
-];
-
-const FEATURES = [
-  { title: "Vertical for TikTok", text: "9:16 clips that keep the crosshair and killfeed in frame." },
-  { title: "Rendered in CS2", text: "Recorded in-game from the demo, not a screen recording." },
-  { title: "Highlite Reels", text: "Put your best plays in order and get one edited video with music." },
-  { title: "Your FACEIT level", text: "Every video ends with your level, ELO and the clip name." },
-];
+import { useI18n } from "@/lib/i18n";
 
 export default function Home() {
+  const { t } = useI18n();
   const [signedIn, setSignedIn] = useState(false);
 
   useEffect(() => {
@@ -26,9 +16,9 @@ export default function Home() {
   }, []);
 
   const cta = signedIn ? (
-    <Link href="/matches" className="btn btn-lg">Go to my matches</Link>
+    <Link href="/matches" className="btn btn-lg">{t.common.goToMyMatches}</Link>
   ) : (
-    <a href={signInUrl} className="btn btn-lg btn-faceit">Sign in with FACEIT</a>
+    <a href={signInUrl} className="btn btn-lg btn-faceit">{t.common.signInFaceit}</a>
   );
 
   return (
@@ -36,47 +26,47 @@ export default function Home() {
       <div className="landing-hero">
         <div className="landing-wrap">
           <header className="landing-head">
-            <Link href="/" aria-label="CSHighlite home"><Logo /></Link>
-            <nav className="landing-nav" aria-label="Main">
-              <a href="#how">How it works</a>
-              <a href="#features">Features</a>
+            <Link href="/" aria-label={t.common.home}><Logo /></Link>
+            <nav className="landing-nav" aria-label={t.common.main}>
+              <a href="#how">{t.landing.how}</a>
+              <a href="#features">{t.landing.features}</a>
             </nav>
-            {signedIn ? (
-              <Link href="/matches" className="btn btn-sm">My matches</Link>
-            ) : (
-              <a href={signInUrl} className="btn btn-ghost btn-sm">Sign in with FACEIT</a>
-            )}
+            <div className="landing-head-right">
+              <LanguageSwitcher />
+              {signedIn ? (
+                <Link href="/matches" className="btn btn-sm">{t.common.myMatches}</Link>
+              ) : (
+                <a href={signInUrl} className="btn btn-ghost btn-sm">{t.common.signInFaceit}</a>
+              )}
+            </div>
           </header>
 
           <section className="hero">
             <div className="hero-text">
-              <span className="hero-pill">For FACEIT CS2 players</span>
+              <span className="hero-pill">{t.landing.pill}</span>
               <h1>
-                Your best FACEIT plays,<br />
-                <span className="accent">clipped automatically.</span>
+                {t.landing.title1}<br />
+                <span className="accent">{t.landing.title2}</span>
               </h1>
-              <p className="lead">
-                CSHighlite reads the demos of your FACEIT matches, finds every ace, clutch and multi-kill,
-                and turns them into clips and Highlite Reels for TikTok, YouTube and Telegram.
-              </p>
+              <p className="lead">{t.landing.lead}</p>
               <div className="hero-actions">{cta}</div>
-              <p className="hero-note">Free to start · Only your own matches · Not affiliated with FACEIT or Valve</p>
+              <p className="hero-note">{t.landing.note}</p>
             </div>
 
-            <div className="hero-card" aria-label="Example highlight">
+            <div className="hero-card" aria-label={t.landing.example}>
               <div className="hero-card-pic">
                 <span className="tag tag-ace">ACE</span>
-                <span className="hero-card-map">Mirage · Round 14</span>
+                <span className="hero-card-map">{t.landing.exampleMap}</span>
                 <span className="hero-card-play" aria-hidden="true">
                   <svg width="26" height="26" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="#fff" /></svg>
                 </span>
               </div>
               <div className="hero-card-body">
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  <span className="level-ring" aria-label="FACEIT level 10">10</span>
+                  <span className="level-ring" aria-label={t.landing.exampleLevel}>10</span>
                   <div>
-                    <div style={{ color: "#fff", fontWeight: 600 }}>5 kills in 9 seconds</div>
-                    <div className="muted small">AK-47 · 4 headshots · example clip</div>
+                    <div style={{ color: "#fff", fontWeight: 600 }}>{t.landing.exampleTitle}</div>
+                    <div className="muted small">{t.landing.exampleDetail}</div>
                   </div>
                 </div>
                 <span className="muted small">1080p · 60 fps</span>
@@ -88,11 +78,11 @@ export default function Home() {
 
       <div className="landing-wrap">
         <section id="how" className="landing-section">
-          <h2>How it works</h2>
+          <h2>{t.landing.how}</h2>
           <div className="steps">
-            {STEPS.map((s) => (
-              <div key={s.n} className="step">
-                <span className="step-n">{s.n}</span>
+            {t.landing.steps.map((s, i) => (
+              <div key={i} className="step">
+                <span className="step-n">0{i + 1}</span>
                 <h3>{s.title}</h3>
                 <p>{s.text}</p>
               </div>
@@ -101,9 +91,9 @@ export default function Home() {
         </section>
 
         <section id="features" className="landing-section">
-          <h2>Made for sharing</h2>
+          <h2>{t.landing.sharing}</h2>
           <div className="features">
-            {FEATURES.map((f) => (
+            {t.landing.featureList.map((f) => (
               <div key={f.title} className="feature">
                 <b>{f.title}</b>
                 <p>{f.text}</p>
@@ -112,7 +102,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="landing-section" aria-label="Highlights we find">
+        <section className="landing-section" aria-label={t.landing.weFind}>
           <div className="tags-showcase">
             {["ACE", "4K", "1v3", "NOSCOPE", "ENTRY 2K", "WALLBANG", "SMOKE"].map((t) => (
               <span key={t} className={t === "ACE" ? "tag tag-ace" : "tag"}>{t}</span>
@@ -121,13 +111,13 @@ export default function Home() {
         </section>
 
         <section className="landing-cta">
-          <h2>Your next ace deserves a clip</h2>
+          <h2>{t.landing.ctaTitle}</h2>
           {cta}
         </section>
 
         <footer className="landing-foot">
-          <span>© CSHighlite. Not affiliated with, sponsored or endorsed by FACEIT or Valve.</span>
-          <a href="https://nagatopa1n.github.io/cshighlite/privacy.html">Privacy policy</a>
+          <span>{t.landing.footer}</span>
+          <a href="https://nagatopa1n.github.io/cshighlite/privacy.html">{t.common.privacy}</a>
         </footer>
       </div>
     </div>

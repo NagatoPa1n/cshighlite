@@ -1,15 +1,32 @@
 import type { Metadata } from "next";
+import { cookies, headers } from "next/headers";
+import { I18nProvider } from "@/lib/i18n";
+import en from "@/lib/i18n/en";
+import { isLocale, LOCALE_COOKIE, localeFromAcceptLanguage, type Locale } from "@/lib/i18n/locales";
+import ru from "@/lib/i18n/ru";
+import uz from "@/lib/i18n/uz";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "CSHighlite · CS2 highlights from your FACEIT matches",
-  description: "Sign in with FACEIT and get your aces, clutches and multi-kills cut into clips and Highlite Reels.",
-};
+const META = { en: en.meta, ru: ru.meta, uz: uz.meta };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+/** The language picked with the switcher (cookie), else the browser's language if we have it. */
+async function currentLocale(): Promise<Locale> {
+  const chosen = (await cookies()).get(LOCALE_COOKIE)?.value;
+  if (isLocale(chosen)) return chosen;
+  return localeFromAcceptLanguage((await headers()).get("accept-language"));
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  return META[await currentLocale()];
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = await currentLocale();
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang={locale}>
+      <body>
+        <I18nProvider initial={locale}>{children}</I18nProvider>
+      </body>
     </html>
   );
 }

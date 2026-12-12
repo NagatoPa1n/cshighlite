@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 import type { Render } from "@/lib/types";
 
 /**
@@ -19,6 +20,7 @@ export default function DeleteClipButton({
   onDeleted: () => void;
   icon?: boolean;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,8 +35,7 @@ export default function DeleteClipButton({
   }, [open, busy]);
 
   if (render.status !== "DONE" && render.status !== "FAILED") return null;
-  const name = render.title || "Untitled";
-  const kind = render.kind === "FRAGMOVIE" ? "Highlite Reel" : "clip";
+  const name = render.title || t.common.untitled;
 
   async function remove() {
     setBusy(true);
@@ -53,12 +54,12 @@ export default function DeleteClipButton({
     <>
       {icon ? (
         <button type="button" className="btn btn-ghost btn-sm btn-delete" onClick={() => setOpen(true)}
-                title="Delete video" aria-label={`Delete ${name}`}>
+                title={t.del.button} aria-label={t.del.aria(name)}>
           <TrashIcon />
         </button>
       ) : (
         <button type="button" className="btn btn-ghost btn-block btn-delete" onClick={() => setOpen(true)}>
-          <TrashIcon /> Delete video
+          <TrashIcon /> {t.del.button}
         </button>
       )}
 
@@ -67,18 +68,17 @@ export default function DeleteClipButton({
           <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby={`del-${render.id}`}
                aria-describedby={`del-d-${render.id}`}>
             <span className="modal-icon" aria-hidden="true"><TrashIcon size={22} /></span>
-            <h2 id={`del-${render.id}`}>Delete this {kind}?</h2>
+            <h2 id={`del-${render.id}`}>{render.kind === "FRAGMOVIE" ? t.del.confirmReel : t.del.confirmClip}</h2>
             <p id={`del-d-${render.id}`} className="muted">
-              <b className="modal-name">“{name}”</b> will be removed from My clips and the video file is deleted.
-              This can&apos;t be undone.
+              <b className="modal-name">“{name}”</b> {t.del.text}
             </p>
             {error && <div className="alert alert-bad">{error}</div>}
             <div className="modal-actions">
               <button ref={cancelRef} type="button" className="btn btn-ghost" onClick={() => setOpen(false)} disabled={busy}>
-                Cancel
+                {t.del.cancel}
               </button>
               <button type="button" className="btn btn-danger" onClick={remove} disabled={busy}>
-                {busy ? "Deleting…" : "Delete"}
+                {busy ? t.del.deleting : t.del.delete}
               </button>
             </div>
           </div>

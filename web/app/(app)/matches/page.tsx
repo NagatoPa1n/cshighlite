@@ -5,11 +5,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMe } from "@/components/AppShell";
 import StatusBadge from "@/components/StatusBadge";
 import { api, uploadDemo } from "@/lib/api";
-import { friendlyMatchError, MATCH_IN_PROGRESS, MATCH_STATUS, mapColor, mapLabel, timeAgo } from "@/lib/format";
+import { friendlyMatchError, MATCH_IN_PROGRESS, matchStatus, mapColor, mapLabel, timeAgo } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
 import type { Match } from "@/lib/types";
 
 export default function MatchesPage() {
   const { me, setMe } = useMe();
+  const { t } = useI18n();
   const [matches, setMatches] = useState<Match[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export default function MatchesPage() {
     setNotice(null);
     try {
       await api.sync();
-      setNotice("Looking for new matches on FACEIT…");
+      setNotice(t.matches.looking);
       // The sync runs in the background; check back a few times.
       for (const delay of [2000, 5000, 10000, 20000]) {
         timers.current.push(window.setTimeout(load, delay));
@@ -66,12 +68,12 @@ export default function MatchesPage() {
   }
 
   async function rescan() {
-    if (!window.confirm("Scan all your demos for highlights again? Matches are briefly unavailable while they are re-parsed.")) return;
+    if (!window.confirm(t.matches.rescanConfirm)) return;
     setRescanning(true);
     setNotice(null);
     try {
       const { queued } = await api.reparse();
-      setNotice(queued ? `Re-scanning ${queued} match${queued === 1 ? "" : "es"}…` : "No stored demos to re-scan.");
+      setNotice(queued ? t.matches.rescanQueued(queued) : t.matches.noDemos);
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -87,7 +89,7 @@ export default function MatchesPage() {
     setUpload({ name: file.name, percent: 0 });
     try {
       await uploadDemo(file, (percent) => setUpload({ name: file.name, percent }));
-      setNotice(`${file.name} uploaded. Finding highlights…`);
+      setNotice(t.matches.uploaded(file.name));
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -112,18 +114,18 @@ export default function MatchesPage() {
     <>
       <div className="page-head">
         <div>
-          <h1>Match history</h1>
+          <h1>{t.common.matchHistory}</h1>
           <p className="muted">
-            {me.lastSyncedAt ? `Last synced ${timeAgo(me.lastSyncedAt)}` : "Not synced yet"}
+            {me.lastSyncedAt ? t.matches.lastSynced(timeAgo(me.lastSyncedAt, t)) : t.matches.notSynced}
           </p>
         </div>
         <div className="head-actions">
-          <label className="toggle" title="Import new FACEIT matches automatically">
+          <label className="toggle" title={t.matches.autoImportTitle}>
             <input type="checkbox" checked={me.autoImport} onChange={(e) => toggleAutoImport(e.target.checked)} />
-            <span>Auto-import</span>
+            <span>{t.matches.autoImport}</span>
           </label>
           <button className="btn btn-ghost btn-sm" onClick={() => fileInput.current?.click()} disabled={!!upload}>
-            Upload demo
+            {t.matches.upload}
           </button>
           <input
             ref={fileInput}
@@ -133,42 +135,39 @@ export default function MatchesPage() {
             onChange={(e) => onFile(e.target.files?.[0])}
           />
           <button className="btn btn-ghost btn-sm" onClick={rescan} disabled={rescanning || busy}
-                  title="Find highlights in your stored demos again with the latest rules">
-            {rescanning ? "Re-scanning…" : "Re-scan"}
+                  title={t.matches.rescanTitle}>
+            {rescanning ? t.matches.rescanning : t.matches.rescan}
           </button>
           <button className="btn btn-sm" onClick={syncNow} disabled={syncing}>
-            {syncing ? "Syncing…" : "Sync now"}
+            {syncing ? t.matches.syncing : t.matches.sync}
           </button>
         </div>
       </div>
 
       {!me.steamId && (
-        <div className="alert alert-warn">
-          We couldn&apos;t find a CS2 account on your FACEIT profile, so we can&apos;t tell which highlights are yours.
-          Link CS2 on FACEIT, then press Sync now.
-        </div>
+        <div className="alert alert-warn">{t.matches.noSteam}</div>
       )}
       {error && <div className="alert alert-bad">{error}</div>}
       {notice && <div className="alert alert-info">{notice}</div>}
       {upload && (
         <div className="upload">
-          <span>Uploading {upload.name}</span>
+          <span>{t.matches.uploading(upload.name)}</span>
           <div className="progress"><div style={{ width: `${upload.percent}%` }} /></div>
           <span className="muted">{upload.percent}%</span>
         </div>
       )}
 
       {latest && (
-        <section className="new-strip" aria-label="New highlights">
+        <section className="new-strip" aria-label={t.matches.newHighlights}>
           <div>
-            <p className="eyebrow">New from your last match</p>
+            <p className="eyebrow">{t.matches.newFromLast}</p>
             <div className="new-strip-title">
-              {mapLabel(latest.mapName)}
+              {mapLabel(latest.mapName, t)}
               {latest.score1 != null && latest.score2 != null && <> {latest.score1} : {latest.score2}</>}
-              {" · "}we found {latest.myTags.length > 0 ? latest.myTags.join(", ") : `${latest.myHighlights} highlights`}
+              {" · "}{t.matches.weFound} {latest.myTags.length > 0 ? latest.myTags.join(", ") : t.common.highlights(latest.myHighlights)}
             </div>
           </div>
-          <Link href={`/matches/${latest.id}`} className="btn">Render highlights</Link>
+          <Link href={`/matches/${latest.id}`} className="btn">{t.matches.renderHighlights}</Link>
         </section>
       )}
 
@@ -176,23 +175,21 @@ export default function MatchesPage() {
 
       {matches?.length === 0 && (
         <div className="empty">
-          <h3>No matches yet</h3>
-          <p className="muted">
-            Play a CS2 match on FACEIT and press Sync now, or upload a .dem file to try it out.
-          </p>
+          <h3>{t.matches.none}</h3>
+          <p className="muted">{t.matches.noneText}</p>
         </div>
       )}
 
       {matches && matches.length > 0 && (
         <div className="match-table">
           <div className="match-table-head" aria-hidden="true">
-            <span>Map</span>
-            <span>Score</span>
-            <span>Highlights</span>
-            <span>Clips</span>
+            <span>{t.matches.colMap}</span>
+            <span>{t.matches.colScore}</span>
+            <span>{t.matches.colHighlights}</span>
+            <span>{t.matches.colClips}</span>
           </div>
           {matches.map((m) => {
-            const status = MATCH_STATUS[m.status];
+            const status = matchStatus(m.status, t);
             const ready = m.status === "READY";
             return (
               <Link key={m.id} href={`/matches/${m.id}`} className="match-row">
@@ -201,16 +198,16 @@ export default function MatchesPage() {
                     <img className="map-tile map-pic" src={m.mapImageUrl} alt="" loading="lazy" />
                   ) : (
                     <span className="map-tile" style={{ background: mapColor(m.mapName) }}>
-                      {mapLabel(m.mapName).slice(0, 2)}
+                      {mapLabel(m.mapName, t).slice(0, 2)}
                     </span>
                   )}
                   <span className="match-main">
-                    <span className="match-title">{mapLabel(m.mapName)}</span>
+                    <span className="match-title">{mapLabel(m.mapName, t)}</span>
                     <span className="match-sub">
-                      {m.faceitMatchId?.startsWith("upload-") ? "Uploaded demo" : "FACEIT"}
-                      {m.finishedAt && <> · {timeAgo(m.finishedAt)}</>}
+                      {m.faceitMatchId?.startsWith("upload-") ? t.common.uploadedDemo : "FACEIT"}
+                      {m.finishedAt && <> · {timeAgo(m.finishedAt, t)}</>}
                       {m.error && (m.status === "FAILED" || m.status === "NO_DEMO") && (
-                        <span className="match-error"> · {friendlyMatchError(m.error)}</span>
+                        <span className="match-error"> · {friendlyMatchError(m.error, t)}</span>
                       )}
                     </span>
                   </span>
@@ -223,9 +220,7 @@ export default function MatchesPage() {
                     m.myTags.length > 0 ? (
                       m.myTags.map((t, i) => <span key={`${i}-${t}`} className={t.startsWith("ACE") ? "tag tag-ace" : "tag"}>{t}</span>)
                     ) : (
-                      <span className="hl-count">
-                        {m.myHighlights} highlight{m.myHighlights === 1 ? "" : "s"}
-                      </span>
+                      <span className="hl-count">{t.common.highlights(m.myHighlights)}</span>
                     )
                   ) : (
                     <StatusBadge {...status} />
@@ -233,7 +228,7 @@ export default function MatchesPage() {
                 </span>
                 <span className="match-action">
                   <span className={ready && m.myHighlights > 0 ? "btn btn-sm" : "btn btn-dark btn-sm"}>
-                    {ready ? "View" : MATCH_IN_PROGRESS.has(m.status) ? "Scanning…" : "Details"}
+                    {ready ? t.matches.view : MATCH_IN_PROGRESS.has(m.status) ? t.matches.scanning : t.matches.details}
                   </span>
                 </span>
               </Link>

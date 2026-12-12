@@ -663,3 +663,14 @@ button.hl-card:hover { background: var(--bg-hover); }
 .cine-toggles .toggle span { display: flex; flex-direction: column; line-height: 1.2; }
 .cine-toggles .toggle small { color: var(--quiet); font-size: 0.78rem; }
 .cine-toggles .toggle input:disabled + span { opacity: 0.5; }
+
+/* Language switcher (EN · RU · UZ) */
+.lang-switch { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border-strong); border-radius: 7px; }
+.lang-switch button {
+  min-height: 30px; min-width: 36px; padding: 0 0.5rem; border: 0; border-radius: 5px; background: transparent;
+  color: var(--muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; cursor: pointer;
+}
+.lang-switch button:hover { color: #fff; }
+.lang-switch button.on { background: var(--accent); color: var(--bg-deep); }
+.landing-head-right { display: flex; align-items: center; gap: 12px; }
+.signin-lang { align-self: center; }

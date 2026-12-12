@@ -6,10 +6,12 @@ import ClipActions from "@/components/ClipActions";
 import DeleteClipButton from "@/components/DeleteClipButton";
 import StatusBadge from "@/components/StatusBadge";
 import { api } from "@/lib/api";
-import { RENDER_FINISHED, RENDER_STATUS, timeAgo } from "@/lib/format";
+import { RENDER_FINISHED, renderStatus, timeAgo } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
 import type { Render } from "@/lib/types";
 
 export default function ClipsPage() {
+  const { t } = useI18n();
   const [clips, setClips] = useState<Render[] | null>(null);
   const [active, setActive] = useState<Render[]>([]);
   const [failed, setFailed] = useState<Render[]>([]);
@@ -38,25 +40,25 @@ export default function ClipsPage() {
     <>
       <div className="page-head">
         <div>
-          <h1>My clips</h1>
-          <p className="muted">Your finished videos, newest first.</p>
+          <h1>{t.common.myClips}</h1>
+          <p className="muted">{t.clips.sub}</p>
         </div>
-        <Link href="/fragmovie" className="btn btn-sm">Build a Highlite Reel</Link>
+        <Link href="/fragmovie" className="btn btn-sm">{t.clips.build}</Link>
       </div>
 
       {error && <div className="alert alert-bad">{error}</div>}
 
       {active.length > 0 && (
         <section className="section">
-          <h2>In progress</h2>
+          <h2>{t.clips.inProgress}</h2>
           <div className="render-list">
             {active.map((r) => (
               <Link key={r.id} href={`/renders/${r.id}`} className="render-row">
-                <span className="render-kind">{r.kind === "FRAGMOVIE" ? "Highlite Reel" : "Clip"}</span>
-                <span className="render-title">{r.title || "Untitled"}</span>
-                <span className="muted small">{timeAgo(r.createdAt)}</span>
+                <span className="render-kind">{r.kind === "FRAGMOVIE" ? t.common.reel : t.common.clip}</span>
+                <span className="render-title">{r.title || t.common.untitled}</span>
+                <span className="muted small">{timeAgo(r.createdAt, t)}</span>
                 <span className="progress mini"><span style={{ width: `${r.progress}%` }} /></span>
-                <StatusBadge {...RENDER_STATUS[r.status]} />
+                <StatusBadge {...renderStatus(r.status, t)} />
               </Link>
             ))}
           </div>
@@ -66,9 +68,9 @@ export default function ClipsPage() {
       {clips === null && !error && <div className="spinner" />}
       {clips?.length === 0 && active.length === 0 && failed.length === 0 && (
         <div className="empty">
-          <h3>No videos yet</h3>
-          <p className="muted">Open a match, pick your highlights and press Render.</p>
-          <Link href="/matches" className="btn">Go to matches</Link>
+          <h3>{t.clips.none}</h3>
+          <p className="muted">{t.clips.noneText}</p>
+          <Link href="/matches" className="btn">{t.common.goToMatches}</Link>
         </div>
       )}
 
@@ -88,11 +90,11 @@ export default function ClipsPage() {
                       <svg width="14" height="14" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="#fff" /></svg>
                     </span>
                   )}
-                  <span className="clip-kind">{c.kind === "FRAGMOVIE" ? "Highlite Reel" : "Clip"}</span>
+                  <span className="clip-kind">{c.kind === "FRAGMOVIE" ? t.common.reel : t.common.clip}</span>
                 </span>
                 <span className="clip-card-body">
-                  <span className="clip-title">{c.title || "Untitled"}</span>
-                  <span className="muted small">{timeAgo(c.createdAt)}</span>
+                  <span className="clip-title">{c.title || t.common.untitled}</span>
+                  <span className="muted small">{timeAgo(c.createdAt, t)}</span>
                 </span>
               </Link>
               <div className="clip-card-actions">
@@ -105,16 +107,16 @@ export default function ClipsPage() {
 
       {failed.length > 0 && (
         <section className="section failed-section">
-          <h2>Failed</h2>
-          <p className="muted small">These didn&apos;t finish. Render the highlights again from their match page.</p>
+          <h2>{t.clips.failed}</h2>
+          <p className="muted small">{t.clips.failedText}</p>
           <div className="render-list">
             {failed.map((r) => (
               <div key={r.id} className="render-row-wrap">
                 <Link href={`/renders/${r.id}`} className="render-row" title={r.error ?? undefined}>
-                  <span className="render-kind">{r.kind === "FRAGMOVIE" ? "Highlite Reel" : "Clip"}</span>
-                  <span className="render-title">{r.title || "Untitled"}</span>
-                  <span className="muted small">{timeAgo(r.createdAt)}</span>
-                  <StatusBadge {...RENDER_STATUS[r.status]} />
+                  <span className="render-kind">{r.kind === "FRAGMOVIE" ? t.common.reel : t.common.clip}</span>
+                  <span className="render-title">{r.title || t.common.untitled}</span>
+                  <span className="muted small">{timeAgo(r.createdAt, t)}</span>
+                  <StatusBadge {...renderStatus(r.status, t)} />
                 </Link>
                 <DeleteClipButton render={r} icon onDeleted={() => removeFromList(r.id)} />
               </div>

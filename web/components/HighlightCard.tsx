@@ -1,4 +1,8 @@
+"use client";
+
 import { duration, HIGHLIGHT_TONE, mapLabel } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
+import { highlightDetail, highlightTitle } from "@/lib/i18n/highlight";
 import type { Highlight } from "@/lib/types";
 
 interface Props {
@@ -15,14 +19,16 @@ interface Props {
 export default function HighlightCard({
   highlight: h, selected, onToggle, showPlayer, showMap, actions, variant = "row",
 }: Props) {
+  const { t } = useI18n();
+  const title = highlightTitle(h.title, t);
   const tag = <span className={`tag tag-${HIGHLIGHT_TONE[h.type]}`}>{h.label}</span>;
   const meta = (
     <>
       {showPlayer && h.playerName && <>{h.playerName} · </>}
-      {showMap && <>{mapLabel(h.mapName)} · </>}
-      {variant === "row" && <>Round {h.round} · </>}
+      {showMap && <>{mapLabel(h.mapName, t)} · </>}
+      {variant === "row" && <>{t.common.round(h.round)} · </>}
       {duration(h.seconds)}
-      {h.detail && <> · {h.detail}</>}
+      {h.detail && <> · {highlightDetail(h.detail, t)}</>}
     </>
   );
 
@@ -35,11 +41,11 @@ export default function HighlightCard({
           <span className="hl-tile-play" aria-hidden="true">
             <svg width="14" height="14" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="#fff" /></svg>
           </span>
-          <span className="hl-tile-round">Round {h.round}</span>
-          <span className="hl-tile-score" title="Highlight score">{h.score}</span>
+          <span className="hl-tile-round">{t.common.round(h.round)}</span>
+          <span className="hl-tile-score" title={t.common.highlightScore}>{h.score}</span>
         </span>
         <span className="hl-tile-body">
-          <span className="hl-tile-title">{h.title}</span>
+          <span className="hl-tile-title">{title}</span>
           <span className="hl-tile-meta">{meta}</span>
         </span>
       </>
@@ -62,10 +68,10 @@ export default function HighlightCard({
       )}
       <span className="hl-thumb">{tag}</span>
       <span className="hl-main">
-        <span className="hl-title">{h.title}</span>
+        <span className="hl-title">{title}</span>
         <span className="hl-meta">{meta}</span>
       </span>
-      <span className="hl-score" title="Highlight score">{h.score}</span>
+      <span className="hl-score" title={t.common.highlightScore}>{h.score}</span>
       {actions}
     </>
   );
