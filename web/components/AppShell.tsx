@@ -30,7 +30,7 @@ const NAV = [
   },
   {
     href: "/fragmovie",
-    label: "Fragmovie",
+    label: "Highlite Reel",
     icon: <><rect x="2" y="4" width="20" height="16" rx="2" /><path d="M2 9h20M7 4v5M12 4v5M17 4v5" /></>,
   },
 ];

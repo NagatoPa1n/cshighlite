@@ -7,6 +7,7 @@ import gg.cshighlite.highlight.HighlightRepository;
 import gg.cshighlite.match.Match;
 import gg.cshighlite.match.MatchRepository;
 import gg.cshighlite.parse.ParseMessages.ParseResultMessage;
+import gg.cshighlite.replay.ReplayStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -27,6 +28,7 @@ public class ParseResultListener {
     private final MatchRepository matches;
     private final HighlightRepository highlights;
     private final HighlightDetector detector;
+    private final ReplayStore replays;
 
     @RabbitListener(queues = RabbitConfig.PARSE_RESULTS)
     @Transactional
@@ -47,6 +49,7 @@ public class ParseResultListener {
         // ids stay the same; it adds new ones and removes ones the current rules no longer pick.
         Map<String, Highlight> existing = new HashMap<>();
         for (Highlight h : highlights.findByMatchIdOrderByScoreDesc(match.getId())) {
+            if (h.getType() == Highlight.Type.CUSTOM) continue; // cut by the player in the 2D replay: keep
             existing.put(key(h), h);
         }
         List<Highlight> keep = new ArrayList<>();
@@ -65,6 +68,14 @@ public class ParseResultListener {
 
         if (match.getMapName() == null && msg.result().mapName() != null && !msg.result().mapName().isBlank()) {
             match.setMapName(msg.result().mapName());
+        }
+        // A missing or broken replay never fails the match: highlights still work without it.
+        if (msg.replay() != null && !msg.replay().isNull()) {
+            try {
+                match.setReplayKey(replays.save(match.getId(), msg.replay()));
+            } catch (Exception e) {
+                log.warn("Match {}: could not save the 2D replay: {}", match.getId(), e.getMessage());
+            }
         }
         match.setStatus(Match.Status.READY);
         match.setError(null);

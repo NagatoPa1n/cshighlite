@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import HighlightCard from "@/components/HighlightCard";
-import RenderOptionsForm, { DEFAULT_CLIP_OPTIONS } from "@/components/RenderOptionsForm";
+import RenderOptionsForm, { DEFAULT_CLIP_STYLE_OPTIONS } from "@/components/RenderOptionsForm";
 import StatusBadge from "@/components/StatusBadge";
 import { api } from "@/lib/api";
 import { friendlyMatchError, isDownloadsApiBlocked, MATCH_IN_PROGRESS, MATCH_STATUS, mapLabel, timeAgo } from "@/lib/format";
@@ -18,7 +18,7 @@ export default function MatchRoomPage() {
   const [highlights, setHighlights] = useState<Highlight[] | null>(null);
   const [mine, setMine] = useState(true);
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [options, setOptions] = useState<RenderOptions>(DEFAULT_CLIP_OPTIONS);
+  const [options, setOptions] = useState<RenderOptions>(DEFAULT_CLIP_STYLE_OPTIONS);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -78,8 +78,8 @@ export default function MatchRoomPage() {
     const added = addToFragmovie(chosen);
     setNotice(
       added === chosen.length
-        ? `Added ${added} highlight${added === 1 ? "" : "s"} to your fragmovie.`
-        : `Added ${added}. The rest were already in your fragmovie (or it's full).`,
+        ? `Added ${added} highlight${added === 1 ? "" : "s"} to your Highlite Reel.`
+        : `Added ${added}. The rest were already in your Highlite Reel (or it's full).`,
     );
     setSelected(new Set());
   }
@@ -126,10 +126,28 @@ export default function MatchRoomPage() {
         <StatusBadge {...status} />
       </div>
 
+      {ready && (
+        <div className="room-actions">
+          {match.hasReplay ? (
+            <Link href={`/matches/${id}/replay`} className="btn btn-outline">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="10" r="1.5" fill="currentColor" />
+                <circle cx="15" cy="14" r="1.5" fill="currentColor" /><path d="M9 10l6 4" />
+              </svg>
+              Watch 2D replay
+            </Link>
+          ) : (
+            <span className="muted small">
+              2D replay: press Re-scan on <Link href="/matches">Match history</Link> to make one for this match.
+            </span>
+          )}
+        </div>
+      )}
+
       {error && <div className="alert alert-bad">{error}</div>}
       {notice && (
         <div className="alert alert-info">
-          {notice} <Link href="/fragmovie">Open the fragmovie builder →</Link>
+          {notice} <Link href="/fragmovie">Open the Highlite Reel builder →</Link>
         </div>
       )}
 
@@ -199,7 +217,7 @@ export default function MatchRoomPage() {
             </div>
 
             {highlights && highlights.length > 0 && selected.size === 0 && (
-              <p className="muted small hint">Click highlights to select them, then render clips or make a fragmovie.</p>
+              <p className="muted small hint">Click highlights to select them, then render clips or make a Highlite Reel.</p>
             )}
           </div>
 
@@ -217,7 +235,7 @@ export default function MatchRoomPage() {
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <rect x="2" y="4" width="20" height="16" rx="2" /><path d="M2 9h20M7 4v5M12 4v5M17 4v5" />
               </svg>
-              Add to fragmovie
+              Add to Highlite Reel
             </button>
             {selected.size > 0 && (
               <button className="link small" onClick={() => setSelected(new Set())}>Clear selection</button>

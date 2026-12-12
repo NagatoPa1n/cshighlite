@@ -19,3 +19,6 @@ render-worker/node_modules/
 render-worker/work/
 render-worker/tools/
 render-worker/.env
+
+# logs from update-2d-replay.bat
+*.log

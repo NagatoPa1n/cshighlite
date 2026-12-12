@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CSHighlite intro card</title>
+<!--
+  Intro title card of a Highlite Reel. The render worker opens this page in headless Edge/Chrome with
+  the reel's data in the URL hash (JSON), takes a screenshot at 1920x1080 or 1080x1920 and turns it
+  into the first seconds of the video.
+  Preview: intro.html#{"title":"December frags","nickname":"k1ller_uz","level":10,"clips":6}
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: #0b0b0b; }
+  body { font-family: Barlow, "Segoe UI", Arial, sans-serif; color: #e6e6e6; }
+  .cond { font-family: "Barlow Condensed", "Arial Narrow", "Segoe UI", Arial, sans-serif; font-weight: 700; text-transform: uppercase; }
+  .card { position: relative; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; justify-content: center;
+          background: radial-gradient(ellipse at 30% 40%, #2a1608 0%, #0b0b0b 62%); }
+  .wide { width: 1920px; height: 1080px; padding: 0 160px; gap: 28px; }
+  .tall { width: 1080px; height: 1920px; padding: 0 90px; gap: 36px; }
+  .stripe { width: 120px; height: 10px; background: #ff5a00; }
+  .eyebrow { letter-spacing: .3em; color: #ff7a33; font-weight: 700; text-transform: uppercase; }
+  .title { color: #fff; line-height: .92; margin: 0; overflow-wrap: anywhere; }
+  .meta { display: flex; align-items: center; gap: 22px; color: #d4d4d4; font-weight: 600; flex-wrap: wrap; }
+  .lvl { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border: 6px solid #d9d9d9;
+         color: #fff; font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 700; }
+  .brand { position: absolute; display: flex; align-items: center; gap: 14px; color: #a3a3a3; font-weight: 700; letter-spacing: .08em; }
+  .bars::before, .bars::after { content: ""; position: absolute; left: 0; right: 0; background: #000; z-index: 2; }
+  .wide.bars::before { top: 0; height: 138px; } .wide.bars::after { bottom: 0; height: 138px; }
+  /* sizes */
+  .wide .eyebrow { font-size: 34px; } .wide .title { font-size: 190px; } .wide .meta { font-size: 46px; }
+  .wide .lvl { width: 76px; height: 76px; font-size: 44px; } .wide .brand { right: 120px; bottom: 170px; font-size: 32px; }
+  .tall .eyebrow { font-size: 40px; } .tall .title { font-size: 170px; } .tall .meta { font-size: 50px; }
+  .tall .lvl { width: 84px; height: 84px; font-size: 48px; } .tall .brand { left: 90px; bottom: 140px; font-size: 36px; }
+</style>
+</head>
+<body>
+<div id="card" class="card wide">
+  <div class="stripe"></div>
+  <div class="eyebrow">Highlite Reel</div>
+  <h1 class="title cond" id="title"></h1>
+  <div class="meta" id="meta"></div>
+  <div class="brand">
+    <svg width="44" height="44" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2l11 6.5v11L14 26 3 19.5v-11z" fill="#ff5a00"/><path d="M11.5 9.5l7 4.5-7 4.5z" fill="#0b0b0b"/></svg>
+    CSHIGHLITE
+  </div>
+</div>
+<script>
+  let data = {};
+  try { data = JSON.parse(decodeURIComponent(location.hash.slice(1))) || {}; } catch (e) {}
+  const card = document.getElementById("card");
+  const vertical = window.innerHeight > window.innerWidth;
+  card.className = "card " + (vertical ? "tall" : "wide") + (data.bars && !vertical ? " bars" : "");
+  const title = String(data.title || "My Highlite Reel");
+  const el = document.getElementById("title");
+  el.textContent = title;
+  // Long titles get smaller so they fit on two lines.
+  if (title.length > 18) el.style.fontSize = vertical ? "120px" : "140px";
+  if (title.length > 34) el.style.fontSize = vertical ? "92px" : "104px";
+  const meta = document.getElementById("meta");
+  if (data.level) {
+    const lvl = document.createElement("span");
+    lvl.className = "lvl";
+    lvl.textContent = data.level;
+    if (data.levelColor) lvl.style.borderColor = data.levelColor;
+    meta.appendChild(lvl);
+  }
+  const parts = [];
+  if (data.nickname) parts.push(data.nickname);
+  if (data.clips) parts.push(data.clips + (data.clips === 1 ? " play" : " plays"));
+  const text = document.createElement("span");
+  text.textContent = parts.join("  ·  ");
+  meta.appendChild(text);
+</script>
+</body>
+</html>

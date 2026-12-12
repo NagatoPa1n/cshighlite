@@ -13,6 +13,7 @@
 const ENEMY_BEFORE = 3; // seconds of the victim's view before they die (enemy camera)
 const REPLAY_BEFORE = 2.5; // the same for a killcam replay
 const AFTER_DEATH = 0.5; // kept after the kill in an enemy shot
+export const ENEMY_POV_SPEED = 1.1; // shots through an enemy's eyes play this much faster
 const CUT_AFTER_KILL = 0.3; // the player's view keeps running this long before the replay
 const BURST_GAP = 1.5; // kills closer than this are shown together, then replayed together
 const MIN_SHOT = 0.3; // shorter pieces of the player's view are dropped

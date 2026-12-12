@@ -5,7 +5,9 @@ import gg.cshighlite.highlight.Highlight;
 import gg.cshighlite.match.Match;
 import gg.cshighlite.render.RenderJob;
 import gg.cshighlite.user.User;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
@@ -33,7 +35,7 @@ public final class Dtos {
 
     public record MatchDto(Long id, String faceitMatchId, String mapName, String mapImageUrl, Integer score1, Integer score2,
                            Instant finishedAt, String status, String error,
-                           int myHighlights, List<String> myTags) {
+                           int myHighlights, List<String> myTags, boolean hasReplay) {
         public static MatchDto of(Match m, List<Highlight> mine, String mapImageUrl) {
             // Up to 3 different tags in highlight order; repeats are counted: "3K ×2", not "3K", "3K".
             Map<String, Long> counts = mine.stream().map(Highlight::getLabel).filter(Objects::nonNull)
@@ -42,7 +44,7 @@ public final class Dtos {
                     .map(e -> e.getValue() > 1 ? e.getKey() + " ×" + e.getValue() : e.getKey())
                     .toList();
             return new MatchDto(m.getId(), m.getFaceitMatchId(), m.getMapName(), mapImageUrl, m.getScore1(), m.getScore2(),
-                    m.getFinishedAt(), m.getStatus().name(), m.getError(), mine.size(), tags);
+                    m.getFinishedAt(), m.getStatus().name(), m.getError(), mine.size(), tags, m.getReplayKey() != null);
         }
     }
 
@@ -57,6 +59,10 @@ public final class Dtos {
                     h.getScore(), h.getKillCount(), Math.round(secs * 10) / 10.0);
         }
     }
+
+    /** A clip cut by hand in the 2D replay: whose eyes (steamId), which round and which ticks. */
+    public record CreateCutRequest(@NotNull Integer round, @NotNull Integer startTick, @NotNull Integer endTick,
+                                   @NotBlank String steamId, String title) {}
 
     public record CreateClipsRequest(@NotEmpty List<Long> highlightIds, JsonNode options) {}
 

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"slices"
 	"strconv"
 
 	dem "github.com/markus-wa/demoinfocs-golang/v5/pkg/demoinfocs"
@@ -20,6 +21,8 @@ type Result struct {
 	Rounds   []Round  `json:"rounds"`
 	Kills    []Kill   `json:"kills"`
 	Clutches []Clutch `json:"clutches"`
+	// Replay goes to the backend next to the result (ResultMessage.Replay), not inside it.
+	Replay *Replay `json:"-"`
 }
 
 type Player struct {
@@ -69,6 +72,13 @@ type Clutch struct {
 	EndTick   int    `json:"endTick"`
 }
 
+// dropRoundsFrom removes rounds numbered n or higher, with their kills and clutches.
+func (res *Result) dropRoundsFrom(n int) {
+	res.Rounds = slices.DeleteFunc(res.Rounds, func(r Round) bool { return r.Number >= n })
+	res.Kills = slices.DeleteFunc(res.Kills, func(k Kill) bool { return k.Round >= n })
+	res.Clutches = slices.DeleteFunc(res.Clutches, func(c Clutch) bool { return c.Round >= n })
+}
+
 // Parse reads a CS2 demo and collects rounds, kills and clutch situations.
 // Warmup is skipped.
 func Parse(r io.Reader) (*Result, error) {
@@ -77,6 +87,7 @@ func Parse(r io.Reader) (*Result, error) {
 
 	res := &Result{}
 	players := map[uint64]Player{}
+	rec := newReplayRecorder(p)
 
 	var cur *Round
 	alive := map[common.Team]map[uint64]bool{}
@@ -101,14 +112,20 @@ func Parse(r io.Reader) (*Result, error) {
 		gs := p.GameState()
 		if gs.IsWarmupPeriod() || !gs.IsMatchStarted() {
 			cur = nil
+			rec.dropRound()
 			return
 		}
 		cur = &Round{Number: gs.TotalRoundsPlayed() + 1, StartTick: gs.IngameTick()}
-		alive = map[common.Team]map[uint64]bool{
+		// After a restart (knife round, "live on 3", mp_restartgame) the round count starts again,
+		// so rounds already recorded with this number or higher didn't count: forget them.
+		res.dropRoundsFrom(cur.Number)
+		rec.dropRoundsFrom(cur.Number)
+		alive =map[common.Team]map[uint64]bool{
 			common.TeamTerrorists:        {},
 			common.TeamCounterTerrorists: {},
 		}
 		clutches = map[common.Team]*Clutch{}
+		var inRound []*common.Player
 		for _, pl := range gs.Participants().Playing() {
 			if pl == nil || pl.SteamID64 == 0 {
 				continue
@@ -117,12 +134,14 @@ func Parse(r io.Reader) (*Result, error) {
 				continue
 			}
 			remember(pl)
+			inRound = append(inRound, pl)
 			// The controller entity index is the player slot + 1.
 			cur.Players = append(cur.Players, RoundPlayer{SteamID: id(pl), Slot: pl.EntityID - 1, Team: teamName(pl.Team)})
 			if pl.IsAlive() {
 				alive[pl.Team][pl.SteamID64] = true
 			}
 		}
+		rec.startRound(cur.Number, cur.StartTick, inRound)
 	})
 
 	p.RegisterEventHandler(func(e events.Kill) {
@@ -165,6 +184,7 @@ func Parse(r io.Reader) (*Result, error) {
 		cur.EndTick = p.GameState().IngameTick()
 		cur.Winner = teamName(e.Winner)
 		res.Rounds = append(res.Rounds, *cur)
+		rec.endRound(cur.EndTick, cur.Winner)
 		for team, c := range clutches {
 			c.Won = team == e.Winner
 			c.EndTick = cur.EndTick
@@ -185,6 +205,9 @@ func Parse(r io.Reader) (*Result, error) {
 	for _, pl := range players {
 		res.Players = append(res.Players, pl)
 	}
+	rec.out.MapName = res.MapName
+	rec.out.TickRate = res.TickRate
+	res.Replay = &rec.out
 	return res, nil
 }
 

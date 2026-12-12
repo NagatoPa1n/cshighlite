@@ -14,7 +14,7 @@ const STEPS = [
 const FEATURES = [
   { title: "Vertical for TikTok", text: "9:16 clips that keep the crosshair and killfeed in frame." },
   { title: "Rendered in CS2", text: "Recorded in-game from the demo, not a screen recording." },
-  { title: "Fragmovies", text: "Put your best plays in order and get one edited video with music." },
+  { title: "Highlite Reels", text: "Put your best plays in order and get one edited video with music." },
   { title: "Your FACEIT level", text: "Every video ends with your level, ELO and the clip name." },
 ];
 
@@ -57,7 +57,7 @@ export default function Home() {
               </h1>
               <p className="lead">
                 CSHighlite reads the demos of your FACEIT matches, finds every ace, clutch and multi-kill,
-                and turns them into clips and fragmovies for TikTok, YouTube and Telegram.
+                and turns them into clips and Highlite Reels for TikTok, YouTube and Telegram.
               </p>
               <div className="hero-actions">{cta}</div>
               <p className="hero-note">Free to start · Only your own matches · Not affiliated with FACEIT or Valve</p>

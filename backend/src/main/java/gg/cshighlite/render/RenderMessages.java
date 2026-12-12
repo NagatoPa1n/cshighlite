@@ -53,7 +53,11 @@ public final class RenderMessages {
             String label,
             List<List<Integer>> parts,  // [start, end] tick windows to record and join; null = startTick-endTick
             List<Integer> killTicks,    // ticks of the player's kills, for slow motion; null = unknown
-            List<String> killVictims) {} // in-game names of the killed players, same order; null = unknown
+            List<String> killVictims,   // in-game names of the killed players, same order; null = unknown
+            List<VoiceLine> voice) {}   // who talked when around the clip (for subtitles); null = unknown
+
+    /** One stretch of a player talking on voice chat, in demo ticks. team: "T" or "CT". */
+    public record VoiceLine(String name, String team, int startTick, int endTick) {}
 
     /** status: RECORDING, ENCODING, DONE or FAILED; progress 0-100. */
     public record RenderEvent(UUID jobId, String status, int progress, String error) {}

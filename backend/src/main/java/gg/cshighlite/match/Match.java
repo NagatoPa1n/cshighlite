@@ -38,6 +38,10 @@ public class Match {
     @Column(name = "demo_key")
     private String demoKey;
 
+    /** Storage key of the 2D replay; null until the demo has been parsed with replay support. */
+    @Column(name = "replay_key")
+    private String replayKey;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Status status = Status.NEW;

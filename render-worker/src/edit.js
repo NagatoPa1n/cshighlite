@@ -5,25 +5,38 @@ import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
 import { config, ROOT } from "./config.js";
 import { log } from "./log.js";
+import {
+  atempo, barsFilter, beatLengths, detectBeat, frameRate, gradeFilter, letterboxBar, mapTime, nameTagPicture, NAME_TAG,
+  slowMotionMode, speedPieces, toVideoFps,
+} from "./cinematic.js";
+import { makeSubtitles } from "./subtitles.js";
 
 const run = promisify(execFile);
 const TRANSITION_SECONDS = 0.3;
 // The highlight detector keeps 3 seconds after the last kill (POST_ROLL_SECONDS).
 const POST_ROLL_SECONDS = 3;
 
-async function ffmpeg(args) {
+async function ffmpeg(args, cwd) {
   try {
-    await run(config.ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", ...args], { maxBuffer: 16 * 1024 * 1024 });
+    await run(config.ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", ...args], { maxBuffer: 16 * 1024 * 1024, cwd });
   } catch (e) {
     throw new Error(`FFmpeg failed: ${(e.stderr || e.message).toString().trim().split("\n").slice(-3).join(" ")}`);
   }
 }
 
 export async function duration(file) {
-  const { stdout } = await run(config.ffprobe, [
-    "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file,
-  ]);
-  return Number(stdout.trim());
+  let stdout;
+  try {
+    ({ stdout } = await run(config.ffprobe, [
+      "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file,
+    ]));
+  } catch (e) {
+    const why = (e.stderr || e.message).toString().trim().split("\n").slice(-2).join(" ");
+    throw new Error(`Can't read ${path.basename(path.dirname(path.dirname(file)))}/${path.basename(file)}: ${why}`);
+  }
+  const seconds = Number(stdout.trim());
+  if (!(seconds > 0)) throw new Error(`Can't read the length of ${file}`);
+  return seconds;
 }
 
 /** Width x height and fps of a video file. */
@@ -53,9 +66,12 @@ const AUDIO_ARGS = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"];
  * Joins the recordings of one highlight's kill moments into one recording with hard cuts.
  * Returns { video, audio, seconds } like recordSegment, so prepareSegment treats it the same.
  * Audio is padded/trimmed to each video's length so picture and sound stay in sync.
+ * A take with speed (e.g. 1.1 for an enemy POV shot) plays that much faster, sound included.
  */
 export async function joinTakes(takes, outDir) {
-  const lengths = await Promise.all(takes.map((t) => duration(t.video)));
+  const recorded = await Promise.all(takes.map((t) => duration(t.video)));
+  const speeds = takes.map((t) => (t.speed > 0 ? t.speed : 1));
+  const lengths = recorded.map((len, i) => len / speeds[i]); // as played in the joined video
   const inputs = [];
   const chains = [];
   let pairs = "";
@@ -63,9 +79,11 @@ export async function joinTakes(takes, outDir) {
     inputs.push("-i", t.video);
     if (t.audio) inputs.push("-i", t.audio);
     else inputs.push("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo");
-    const len = lengths[i].toFixed(3);
-    chains.push(`[${2 * i}:v]setpts=PTS-STARTPTS[v${i}]`);
-    chains.push(`[${2 * i + 1}:a]aresample=48000,apad,atrim=0:${len},asetpts=PTS-STARTPTS[a${i}]`);
+    const len = recorded[i].toFixed(3);
+    const speed = speeds[i];
+    const fast = speed !== 1;
+    chains.push(`[${2 * i}:v]setpts=${fast ? `(PTS-STARTPTS)/${speed}` : "PTS-STARTPTS"}[v${i}]`);
+    chains.push(`[${2 * i + 1}:a]aresample=48000,apad,atrim=0:${len},asetpts=PTS-STARTPTS${fast ? `,atempo=${speed}` : ""}[a${i}]`);
     pairs += `[v${i}][a${i}]`;
   });
   chains.push(`${pairs}concat=n=${takes.length}:v=1:a=1[v][a]`);
@@ -80,107 +98,142 @@ export async function joinTakes(takes, outDir) {
   const seconds = lengths.reduce((a, b) => a + b, 0);
   // Kill times move by the length of the takes before them.
   const killTimes = [];
+  const timeline = []; // which demo ticks each stretch of the joined video shows (for subtitles)
   let offset = 0;
   takes.forEach((t, i) => {
-    for (const k of t.killTimes ?? []) killTimes.push(offset + Math.min(k, lengths[i]));
+    for (const k of t.killTimes ?? []) killTimes.push(offset + Math.min(k / speeds[i], lengths[i]));
+    for (const p of t.timeline ?? []) timeline.push({ ...p, at: offset + p.at / speeds[i], speed: p.speed * speeds[i] });
     offset += lengths[i];
   });
   log(`joined ${takes.length} kill moments into ${seconds.toFixed(1)}s`);
-  return { video, audio, seconds, killTimes };
+  return { video, audio, seconds, killTimes, timeline };
 }
+
+/** What finish() needs to know about each prepared part: where its last kill lands (seconds). */
+export const partInfo = new Map();
 
 /**
- * Which kills to slow down: "last" (default), "all" or "off".
- * Older jobs only have slowMotionLastKill (true/false).
+ * Scales/crops one recording to the output size and frame rate and adds the slow-motion moments.
+ * Highlite Reel options also apply here: speed ramps, motion blur, color grade, black bars and the
+ * player name tag (extra = { segment, index, total, workDir } for the tag).
  */
-function slowMotionMode(options) {
-  const mode = options?.slowMotion;
-  if (mode === "all" || mode === "last" || mode === "off") return mode;
-  return options?.slowMotionLastKill === false ? "off" : "last";
-}
-
-// Each slowed kill plays from 0.8 s before to 0.4 s after the kill at half speed.
-const SLOW_BEFORE = 0.8;
-const SLOW_AFTER = 0.4;
-
-/** [start, end] windows to play at half speed, in order, merged where they overlap. */
-function slowWindows(killTimes, mode, total) {
-  if (mode === "off") return [];
-  const kills = killTimes.length > 0 ? [...killTimes].sort((a, b) => a - b) : [total - POST_ROLL_SECONDS];
-  const picked = mode === "all" ? kills : kills.slice(-1);
-  const windows = [];
-  for (const k of picked) {
-    if (k < SLOW_BEFORE) continue; // too close to the start to show the lead-up
-    const a = k - SLOW_BEFORE;
-    const b = Math.min(total, k + SLOW_AFTER);
-    if (b - a < 0.3) continue;
-    const prev = windows[windows.length - 1];
-    if (prev && a <= prev[1]) prev[1] = Math.max(prev[1], b);
-    else windows.push([a, b]);
-  }
-  return windows;
-}
-
-/** Scales/crops one recording to the output size and frame rate and adds the slow-motion moments. */
-export async function prepareSegment(rec, options, outFile, video) {
+export async function prepareSegment(rec, options, outFile, video, extra = {}) {
   const vertical = options?.format === "9:16";
   const [w, h] = video.out;
   const frame = vertical
     ? `crop=ih*9/16:ih,scale=${w}:${h}`
     : `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2`;
-  const base = `${frame},fps=${video.fps},setsar=1,format=yuv420p`;
+  // The recording has more frames than the video (see recordFps): each piece is slowed down first and
+  // only then brought to the video's frame rate, so slow motion shows real frames instead of repeats.
+  const recFps = (await frameRate(rec.video)) ?? video.fps;
+  const motionBlur = options?.motionBlur === true;
+  // Size, crop and grade come after that, on the fewer frames of the video.
+  const look = [`fps=${video.fps}`, frame, "setsar=1", "format=yuv420p", gradeFilter(options)].filter(Boolean).join(",");
 
   const inputs = ["-i", rec.video];
   if (rec.audio) inputs.push("-i", rec.audio);
   else inputs.push("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo");
 
   const total = await duration(rec.video);
-  const windows = slowWindows((rec.killTimes ?? []).filter((k) => k <= total), slowMotionMode(options), total);
-  let filter;
-  if (windows.length > 0) {
-    // Cut the clip into normal and slow pieces: normal, slow, normal, slow, ..., normal.
-    const pieces = [];
-    let at = 0;
-    for (const [a, b] of windows) {
-      if (a > at) pieces.push({ from: at, to: a, slow: false });
-      pieces.push({ from: a, to: b, slow: true });
-      at = b;
+  const known = (rec.killTimes ?? []).filter((k) => k <= total);
+  const kills = known.length > 0 ? known : [Math.max(0, total - POST_ROLL_SECONDS)];
+  const pieces = speedPieces(kills, slowMotionMode(options), options?.speedRamp === true, total);
+
+  // Name tag over the first seconds (a failure only drops the tag).
+  const bar = letterboxBar(options, w, h);
+  let tag = null;
+  if (options?.nameTags && extra.segment && extra.workDir) {
+    try {
+      tag = await nameTagPicture(extra.segment, extra.index ?? 0, extra.total ?? 1, bar,
+        path.join(extra.workDir, `tag-${(extra.index ?? 0) + 1}.png`), video.out);
+      inputs.push("-loop", "1", "-framerate", String(video.fps), "-t", String(NAME_TAG.end + 0.5), "-i", tag);
+    } catch (e) {
+      log(`name tag skipped: ${e.message}`);
+      tag = null;
     }
-    pieces.push({ from: at, to: null, slow: false });
+  }
+
+  const parts = [];
+  if (pieces.length > 0) {
+    // Cut the clip into pieces that each play at their own speed: normal, fast, slow, ..., normal.
     const n = pieces.length;
     const range = (p) => (p.to === null ? `${p.from.toFixed(3)}` : `${p.from.toFixed(3)}:${p.to.toFixed(3)}`);
-    const parts = [
-      `[0:v]${base},split=${n}${pieces.map((_, i) => `[sv${i}]`).join("")}`,
-      `[1:a]aresample=48000,asplit=${n}${pieces.map((_, i) => `[sa${i}]`).join("")}`,
-    ];
+    parts.push(`[0:v]split=${n}${pieces.map((_, i) => `[sv${i}]`).join("")}`);
+    parts.push(`[1:a]aresample=48000,asplit=${n}${pieces.map((_, i) => `[sa${i}]`).join("")}`);
     pieces.forEach((p, i) => {
-      parts.push(`[sv${i}]trim=${range(p)},setpts=${p.slow ? "2*" : ""}(PTS-STARTPTS)[pv${i}]`);
-      parts.push(`[sa${i}]atrim=${range(p)},asetpts=PTS-STARTPTS${p.slow ? ",atempo=0.5" : ""}[pa${i}]`);
+      const pts = p.speed === 1 ? "PTS-STARTPTS" : `(PTS-STARTPTS)/${p.speed}`;
+      const tempo = p.speed === 1 ? "" : `,${atempo(p.speed)}`;
+      parts.push(`[sv${i}]trim=${range(p)},setpts=${pts},${toVideoFps(recFps, p.speed, video.fps, motionBlur)}[pv${i}]`);
+      parts.push(`[sa${i}]atrim=${range(p)},asetpts=PTS-STARTPTS${tempo}[pa${i}]`);
     });
-    // Slowed pieces have half as many frames per second: fps= after the join keeps the file at
-    // a constant frame rate (players and Instagram handle that better than a changing one).
+    // fps= again after the join keeps the file at one constant frame rate (players and Instagram
+    // handle that better than a changing one).
     parts.push(`${pieces.map((_, i) => `[pv${i}][pa${i}]`).join("")}concat=n=${n}:v=1:a=1[vj][a]`);
-    parts.push(`[vj]fps=${video.fps}[v]`);
-    filter = parts.join(";");
+    parts.push(`[vj]${look}[vs]`);
   } else {
-    filter = `[0:v]${base}[v];[1:a]aresample=48000[a]`;
+    parts.push(`[0:v]${toVideoFps(recFps, 1, video.fps, motionBlur)},${look}[vs]`, "[1:a]aresample=48000[a]");
   }
-  // Every slowed second plays twice as long.
-  const added = windows.reduce((s, [a, b]) => s + (b - a), 0);
+  let cur = "[vs]";
+  if (tag) {
+    const { start, end, fade } = NAME_TAG;
+    parts.push(`[2:v]format=rgba,scale=${w}:${h},fade=t=in:st=${start}:d=${fade}:alpha=1,fade=t=out:st=${(end - fade).toFixed(2)}:d=${fade}:alpha=1[tag]`);
+    parts.push(`${cur}[tag]overlay=0:0:eof_action=pass,format=yuv420p[vt]`);
+    cur = "[vt]";
+  }
+  // Voice chat subtitles (a failure only drops them). The file is read from workDir (cwd below), so
+  // no Windows path has to be escaped inside the filter.
+  let subs = null;
+  if (extra.workDir) {
+    try {
+      subs = await makeSubtitles({ rec, segment: extra.segment, options, pieces, size: video.out, bar, workDir: extra.workDir, index: extra.index ?? 0 });
+    } catch (e) {
+      log(`subtitles skipped: ${e.message}`);
+    }
+  }
+  parts.push(`${cur}${barsFilter(bar) || "null"}${subs ? `,subtitles=${subs}` : ""}[v]`);
+
+  // Slowed pieces play longer, fast ones shorter.
+  const added = pieces.filter((p) => p.to !== null).reduce((s, p) => s + (p.to - p.from) / p.speed - (p.to - p.from), 0);
 
   await ffmpeg([
     ...inputs,
-    "-filter_complex", filter,
+    "-filter_complex", parts.join(";"),
     "-map", "[v]", "-map", "[a]", "-t", (total + added + 1).toFixed(3),
     ...encoderArgs(video), ...AUDIO_ARGS, "-shortest", outFile,
+  ], subs ? extra.workDir : undefined);
+  partInfo.set(outFile, { lastKill: mapTime(pieces, Math.max(...kills)) });
+  return outFile;
+}
+
+/** A still picture as a video part (intro card, end screen), in the same format as the others. */
+export async function imageClip(png, seconds, outFile, video) {
+  const [w, h] = video.out;
+  const secs = String(seconds);
+  await ffmpeg([
+    "-loop", "1", "-framerate", String(video.fps), "-t", secs, "-i", png,
+    "-f", "lavfi", "-t", secs, "-i", "anullsrc=r=48000:cl=stereo",
+    "-filter_complex", `[0:v]scale=${w}:${h},fps=${video.fps},setsar=1,format=yuv420p,fade=t=in:st=0:d=0.4[v]`,
+    "-map", "[v]", "-map", "1:a", ...encoderArgs(video), ...AUDIO_ARGS, "-shortest", outFile,
   ]);
   return outFile;
 }
 
-/** Joins prepared segments (fragmovie), adds music and writes the final MP4. */
+// Transitions between the plays of a Highlite Reel, as FFmpeg xfade names (cut = none).
+const XFADES = { flash: "fadewhite", fade: "fade", whip: "hblur", zoom: "zoomin", slide: "smoothleft" };
+
+/**
+ * Joins prepared segments (Highlite Reel), adds music and writes the final MP4.
+ * With beatSync, every cut is moved onto a beat of the music (parts are only ever shortened).
+ * Music ducks under the game sound so shots stay loud.
+ */
 export async function finish(parts, options, outFile, workDir, video) {
   let joined = parts[0];
-  const transition = options?.transition ?? "cut";
+  const transition = XFADES[options?.transition] ? options.transition : "cut";
+  const music = findMusic(options?.music);
+
+  if (parts.length > 1 && music && options?.beatSync) {
+    parts = await syncToBeat(parts, music, transition === "cut" ? 0 : TRANSITION_SECONDS, workDir);
+  }
 
   if (parts.length > 1) {
     joined = path.join(workDir, "joined.mp4");
@@ -189,7 +242,7 @@ export async function finish(parts, options, outFile, workDir, video) {
       fs.writeFileSync(list, parts.map((p) => `file '${p.replace(/\\/g, "/").replace(/'/g, "'\\''")}'`).join("\n"));
       await ffmpeg(["-f", "concat", "-safe", "0", "-i", list, "-c", "copy", joined]);
     } else {
-      const kind = transition === "flash" ? "fadewhite" : "fade";
+      const kind = XFADES[transition];
       const lengths = await Promise.all(parts.map(duration));
       const inputs = parts.flatMap((p) => ["-i", p]);
       const chains = [];
@@ -210,14 +263,18 @@ export async function finish(parts, options, outFile, workDir, video) {
     }
   }
 
-  const music = findMusic(options?.music);
   if (music) {
     const total = await duration(joined);
     const fadeStart = Math.max(0, total - 1.5).toFixed(3);
+    // The game sound pushes the music down while it's loud (shots), then lets it back up.
+    const duck = options?.duck === false
+      ? `[1:a]volume=0.55,afade=t=out:st=${fadeStart}:d=1.5[m];[0:a]volume=0.8[g];[g][m]amix=inputs=2:duration=first:dropout_transition=0[a]`
+      : `[1:a]volume=0.6,afade=t=out:st=${fadeStart}:d=1.5[m0];[0:a]volume=0.85,asplit[g][sc];` +
+        `[m0][sc]sidechaincompress=threshold=0.04:ratio=6:attack=5:release=350[m];` +
+        `[g][m]amix=inputs=2:duration=first:dropout_transition=0[a]`;
     await ffmpeg([
       "-i", joined, "-stream_loop", "-1", "-i", music,
-      "-filter_complex",
-      `[1:a]volume=0.55,afade=t=out:st=${fadeStart}:d=1.5[m];[0:a]volume=0.8[g];[g][m]amix=inputs=2:duration=first:dropout_transition=0[a]`,
+      "-filter_complex", duck,
       "-map", "0:v", "-map", "[a]", "-c:v", "copy", ...AUDIO_ARGS, "-movflags", "+faststart", outFile,
     ]);
   } else {
@@ -225,6 +282,33 @@ export async function finish(parts, options, outFile, workDir, video) {
     await ffmpeg(["-i", joined, "-c", "copy", "-movflags", "+faststart", outFile]);
   }
   return outFile;
+}
+
+/** Shortens parts so each cut lands on a beat of the music. */
+async function syncToBeat(parts, music, overlap, workDir) {
+  const beat = await detectBeat(music);
+  if (!beat) return parts;
+  const lengths = await Promise.all(parts.map(duration));
+  const info = parts.map((p, i) => ({
+    length: lengths[i],
+    lastKill: partInfo.get(p)?.lastKill ?? null,
+    // The end screen is last: its own end doesn't need a beat.
+    beatSync: i < parts.length - 1,
+  }));
+  const wanted = beatLengths(info, beat, overlap);
+  const out = [];
+  for (const [i, p] of parts.entries()) {
+    if (lengths[i] - wanted[i] < 0.02) {
+      out.push(p);
+      continue;
+    }
+    const cut = path.join(workDir, `beat-${i + 1}.mp4`);
+    await ffmpeg(["-i", p, "-t", wanted[i].toFixed(3), "-c", "copy", cut]);
+    out.push(cut);
+  }
+  const moved = wanted.filter((w, i) => lengths[i] - w >= 0.02).length;
+  log(`beat sync: moved ${moved} of ${parts.length - 1} cuts onto the beat`);
+  return out;
 }
 
 export async function thumbnail(video, outFile) {

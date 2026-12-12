@@ -9,13 +9,42 @@ export const DEFAULT_CLIP_OPTIONS: RenderOptions = {
   slowMotion: "last",
   hideHud: false,
   voice: "team",
+  subtitles: "off",
+};
+
+/** Highlite Reel look presets: picking one sets all the cinematic options below it. */
+export const REEL_STYLES = {
+  cinematic: { grade: "teal-orange", letterbox: true, speedRamp: true, motionBlur: true, beatSync: true, intro: true, nameTags: true, transition: "whip", slowMotion: "all" },
+  hype: { grade: "punchy", letterbox: false, speedRamp: true, motionBlur: false, beatSync: true, intro: true, nameTags: true, transition: "flash", slowMotion: "all" },
+  clean: { grade: "natural", letterbox: false, speedRamp: false, motionBlur: false, beatSync: false, intro: false, nameTags: false, transition: "cut", slowMotion: "last" },
+} satisfies Record<string, Partial<RenderOptions>>;
+
+/** Drops the options that only make sense for a reel of several plays: a single clip never sends them. */
+function clipLook(look: Partial<RenderOptions>): Partial<RenderOptions> {
+  const { transition, beatSync, intro, music, ...rest } = look;
+  void transition, void beatSync, void intro, void music;
+  return rest;
+}
+
+/** The same looks for single clips, without the reel-only parts (no intro card, transitions or beat cuts). */
+export const CLIP_STYLES: Record<keyof typeof REEL_STYLES, Partial<RenderOptions>> = {
+  cinematic: clipLook(REEL_STYLES.cinematic),
+  hype: clipLook(REEL_STYLES.hype),
+  clean: clipLook(REEL_STYLES.clean),
+};
+
+/** Clips start with the Clean look, which is how clips looked before they had styles. */
+export const DEFAULT_CLIP_STYLE_OPTIONS: RenderOptions = {
+  ...DEFAULT_CLIP_OPTIONS,
+  style: "clean",
+  ...CLIP_STYLES.clean,
 };
 
 export const DEFAULT_FRAGMOVIE_OPTIONS: RenderOptions = {
   ...DEFAULT_CLIP_OPTIONS,
   music: "track-1",
   style: "hype",
-  transition: "flash",
+  ...REEL_STYLES.hype,
 };
 
 interface Props {
@@ -26,6 +55,11 @@ interface Props {
 
 export default function RenderOptionsForm({ value, onChange, fragmovie }: Props) {
   const set = (changes: Partial<RenderOptions>) => onChange({ ...value, ...changes });
+  // Changing one cinematic setting by hand turns the style into "Custom".
+  const setLook = (changes: Partial<RenderOptions>) => set({ ...changes, style: "custom" });
+  const styles = fragmovie ? REEL_STYLES : CLIP_STYLES;
+  const pickStyle = (style: string) =>
+    set(style in styles ? { style, ...styles[style as keyof typeof styles] } : { style });
 
   return (
     <div className="options">
@@ -115,15 +149,37 @@ export default function RenderOptionsForm({ value, onChange, fragmovie }: Props)
             ["all", "All players"],
             ["off", "Off"],
           ] as const).map(([v, label]) => (
-            <button key={v} type="button" className={value.voice === v ? "on" : ""} onClick={() => set({ voice: v })}>
+            <button key={v} type="button" className={value.voice === v ? "on" : ""} onClick={() => set(v === "off" ? { voice: v, subtitles: "off" } : { voice: v })}>
               {label}
             </button>
           ))}
         </div>
       </div>
 
-      {fragmovie && (
-        <div className="field-row">
+      <div className="field">
+        <span className="field-label">Voice chat subtitles</span>
+        <div className="segmented">
+          {([
+            ["off", "Off"],
+            ["original", "Original"],
+            ["en", "English"],
+            ["ru", "Русский"],
+          ] as const).map(([v, label]) => (
+            <button key={v} type="button" className={(value.subtitles ?? "off") === v ? "on" : ""}
+                    disabled={value.voice === "off" && v !== "off"} onClick={() => set({ subtitles: v })}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="field-hint">
+          {value.voice === "off"
+            ? "Turn voice chat on to get subtitles."
+            : "What players say, with their names. Original keeps the language they spoke."}
+        </span>
+      </div>
+
+      <div className="field-row">
+        {fragmovie && (
           <label className="field">
             <span className="field-label">Music</span>
             <select value={value.music} onChange={(e) => set({ music: e.target.value })}>
@@ -133,23 +189,77 @@ export default function RenderOptionsForm({ value, onChange, fragmovie }: Props)
               <option value="none">No music</option>
             </select>
           </label>
-          <label className="field">
-            <span className="field-label">Style</span>
-            <select value={value.style} onChange={(e) => set({ style: e.target.value })}>
-              <option value="hype">Hype</option>
-              <option value="clean">Clean</option>
-            </select>
-          </label>
+        )}
+        <label className="field">
+          <span className="field-label">Style</span>
+          <select value={value.style ?? (fragmovie ? "hype" : "clean")} onChange={(e) => pickStyle(e.target.value)}>
+            <option value="cinematic">Cinematic</option>
+            <option value="hype">Hype</option>
+            <option value="clean">Clean</option>
+            <option value="custom" disabled={value.style !== "custom"}>Custom</option>
+          </select>
+        </label>
+        {fragmovie && (
           <label className="field">
             <span className="field-label">Transition</span>
-            <select value={value.transition} onChange={(e) => set({ transition: e.target.value })}>
+            <select value={value.transition} onChange={(e) => setLook({ transition: e.target.value })}>
+              <option value="whip">Whip blur</option>
               <option value="flash">Flash</option>
-              <option value="cut">Hard cut</option>
+              <option value="zoom">Zoom</option>
+              <option value="slide">Slide</option>
               <option value="fade">Fade</option>
+              <option value="cut">Hard cut</option>
             </select>
           </label>
-        </div>
-      )}
+        )}
+        <label className="field">
+          <span className="field-label">Color grade</span>
+          <select value={value.grade ?? "natural"} onChange={(e) => setLook({ grade: e.target.value })}>
+            <option value="natural">Natural</option>
+            <option value="punchy">Punchy</option>
+            <option value="teal-orange">Teal &amp; orange</option>
+            <option value="warm">Warm</option>
+            <option value="cold">Cold</option>
+            <option value="bw">Black &amp; white</option>
+          </select>
+        </label>
+      </div>
+
+      <fieldset className="toggles cine-toggles">
+        <legend className="field-label">Cinematic</legend>
+        <label className="toggle">
+          <input type="checkbox" checked={!!value.speedRamp} onChange={(e) => setLook({ speedRamp: e.target.checked })} />
+          <span>Speed ramps <small>fast into the kill, slow-mo on the shot</small></span>
+        </label>
+        {fragmovie && (
+          <label className="toggle">
+            <input type="checkbox" checked={!!value.beatSync} onChange={(e) => setLook({ beatSync: e.target.checked })} />
+            <span>Cuts on the beat <small>needs music</small></span>
+          </label>
+        )}
+        <label className="toggle">
+          <input type="checkbox" checked={!!value.motionBlur} onChange={(e) => setLook({ motionBlur: e.target.checked })} />
+          <span>Motion blur <small>smoother, takes longer to record</small></span>
+        </label>
+        <label className="toggle">
+          <input type="checkbox" checked={!!value.letterbox} disabled={value.format === "9:16"}
+                 onChange={(e) => setLook({ letterbox: e.target.checked })} />
+          <span>Black bars <small>{value.format === "9:16" ? "16:9 only" : "widescreen movie look"}</small></span>
+        </label>
+        {fragmovie && (
+          <label className="toggle">
+            <input type="checkbox" checked={!!value.intro} onChange={(e) => setLook({ intro: e.target.checked })} />
+            <span>Intro title card <small>your title, name and level</small></span>
+          </label>
+        )}
+        <label className="toggle">
+          <input type="checkbox" checked={!!value.nameTags} onChange={(e) => setLook({ nameTags: e.target.checked })} />
+          <span>
+            {fragmovie ? "Name tags" : "Name tag"}{" "}
+            <small>{fragmovie ? "player, play and map on each clip" : "player, play and map at the start"}</small>
+          </span>
+        </label>
+      </fieldset>
 
       <div className="toggles">
         <label className="toggle">

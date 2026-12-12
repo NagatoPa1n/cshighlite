@@ -1,4 +1,4 @@
-import type { Highlight, Match, Me, Render, RenderOptions } from "./types";
+import type { CutRequest, Highlight, Match, Me, Render, RenderOptions, Replay } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -111,6 +111,10 @@ export const api = {
 
   matches: () => request<Match[]>("/matches?limit=50"),
   match: (id: string | number) => request<Match>(`/matches/${id}`),
+  replay: (id: string | number) => request<Replay>(`/matches/${id}/replay`),
+  /** Saves a clip cut in the 2D replay as a highlight; render it with renderClips. */
+  createCut: (id: string | number, cut: CutRequest) =>
+    request<Highlight>(`/matches/${id}/cuts`, { method: "POST", json: cut }),
   matchHighlights: (id: string | number, mine: boolean) =>
     request<Highlight[]>(`/matches/${id}/highlights?mine=${mine}`),
   sync: () => request<{ status: string }>("/matches/sync", { method: "POST" }),

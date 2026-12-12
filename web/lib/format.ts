@@ -83,4 +83,5 @@ export const HIGHLIGHT_TONE: Record<HighlightType, string> = {
   CLUTCH: "clutch",
   ENTRY: "entry",
   SPECIAL: "special",
+  CUSTOM: "special",
 };

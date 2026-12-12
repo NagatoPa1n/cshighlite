@@ -17,7 +17,8 @@ import java.util.List;
 @NoArgsConstructor
 public class Highlight {
 
-    public enum Type { ACE, FOUR_K, THREE_K, CLUTCH, ENTRY, SPECIAL }
+    /** CUSTOM: a clip the player cut by hand in the 2D replay; re-scans keep it. */
+    public enum Type { ACE, FOUR_K, THREE_K, CLUTCH, ENTRY, SPECIAL, CUSTOM }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

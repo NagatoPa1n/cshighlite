@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CSHighlite name tag</title>
+<!--
+  Name tag shown over the first seconds of each play in a Highlite Reel: player, what they did, map and round.
+  Drawn on a transparent background by headless Edge/Chrome and laid over the video.
+  Preview: nametag.html#{"player":"k1ller_uz","label":"ACE","map":"Mirage","round":14,"index":2,"total":6}
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: transparent; }
+  body { font-family: Barlow, "Segoe UI", Arial, sans-serif; }
+  .frame { position: relative; overflow: hidden; }
+  .wide { width: 1920px; height: 1080px; }
+  .tall { width: 1080px; height: 1920px; }
+  .tag { position: absolute; display: flex; align-items: stretch; filter: drop-shadow(0 6px 18px rgba(0,0,0,.55)); }
+  .label { background: #ff5a00; color: #0b0b0b; display: flex; align-items: center; font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+           font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .body { background: rgba(11,11,11,.86); display: flex; flex-direction: column; justify-content: center; border-left: 6px solid #ff5a00; }
+  .player { color: #fff; font-weight: 700; line-height: 1.05; white-space: nowrap; }
+  .where { color: #c8c8c8; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+  .count { position: absolute; color: rgba(255,255,255,.75); font-weight: 700; letter-spacing: .1em; font-family: "Barlow Condensed", sans-serif; }
+  .wide .tag { left: 72px; } .wide .label { font-size: 56px; padding: 0 26px; } .wide .body { padding: 14px 30px; }
+  .wide .player { font-size: 44px; } .wide .where { font-size: 24px; } .wide .count { right: 72px; font-size: 30px; }
+  .tall .tag { left: 54px; } .tall .label { font-size: 60px; padding: 0 26px; } .tall .body { padding: 16px 30px; }
+  .tall .player { font-size: 50px; } .tall .where { font-size: 26px; } .tall .count { right: 54px; font-size: 34px; }
+</style>
+</head>
+<body>
+<div id="frame" class="frame wide">
+  <div class="tag" id="tag">
+    <div class="label" id="label"></div>
+    <div class="body"><span class="player" id="player"></span><span class="where" id="where"></span></div>
+  </div>
+  <div class="count" id="count"></div>
+</div>
+<script>
+  let d = {};
+  try { d = JSON.parse(decodeURIComponent(location.hash.slice(1))) || {}; } catch (e) {}
+  const vertical = window.innerHeight > window.innerWidth;
+  document.getElementById("frame").className = "frame " + (vertical ? "tall" : "wide");
+  const bar = Number(d.bar) || 0; // black bar height in page pixels: keep the tag above it
+  const bottom = (vertical ? 260 : 90) + bar;
+  const tag = document.getElementById("tag");
+  tag.style.bottom = bottom + "px";
+  document.getElementById("label").textContent = d.label || "PLAY";
+  document.getElementById("player").textContent = d.player || "";
+  document.getElementById("where").textContent = [d.map, d.round ? "Round " + d.round : ""].filter(Boolean).join("  ·  ");
+  const count = document.getElementById("count");
+  count.style.bottom = bottom + "px";
+  if (d.total > 1) count.textContent = d.index + " / " + d.total;
+</script>
+</body>
+</html>

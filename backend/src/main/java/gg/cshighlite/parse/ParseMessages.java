@@ -1,5 +1,7 @@
 package gg.cshighlite.parse;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 import java.util.List;
 
 /**
@@ -13,7 +15,8 @@ public final class ParseMessages {
 
     public record ParseJob(long matchId, String demoUrl) {}
 
-    public record ParseResultMessage(long matchId, boolean ok, String error, ParseResult result) {}
+    /** replay: the 2D replay data. The backend stores it as it is (see ReplayStore). */
+    public record ParseResultMessage(long matchId, boolean ok, String error, ParseResult result, JsonNode replay) {}
 
     public record ParseResult(
             String mapName,

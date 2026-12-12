@@ -51,7 +51,7 @@ export default function FragmoviePage() {
     setError(null);
     setNeedsPro(false);
     try {
-      const job = await api.renderFragmovie(timeline.map((h) => h.id), title.trim() || "My fragmovie", options);
+      const job = await api.renderFragmovie(timeline.map((h) => h.id), title.trim() || "My Highlite Reel", options);
       update([]);
       router.push(`/renders/${job.id}`);
     } catch (e) {
@@ -62,21 +62,21 @@ export default function FragmoviePage() {
   }
 
   const canRender = timeline.length >= 2 && !submitting;
-  const styleName = options.style === "clean" ? "Clean" : "Hype";
+  const styleName = ({ cinematic: "Cinematic", clean: "Clean", custom: "Custom" } as Record<string, string>)[options.style ?? ""] ?? "Hype";
 
   return (
     <>
       <div className="frag-head">
         <div className="frag-head-left">
-          <h1>Fragmovie</h1>
-          <label className="sr-only" htmlFor="frag-title">Fragmovie title</label>
+          <h1>Highlite Reel</h1>
+          <label className="sr-only" htmlFor="frag-title">Highlite Reel title</label>
           <input
             id="frag-title"
             className="frag-title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={120}
-            placeholder="My fragmovie"
+            placeholder="My Highlite Reel"
           />
         </div>
         <div className="frag-head-right">
@@ -84,12 +84,12 @@ export default function FragmoviePage() {
             {timeline.length}/{FRAGMOVIE_MAX} clips · {duration(total)}
           </span>
           <button className="btn" onClick={render} disabled={!canRender}>
-            {submitting ? "Starting…" : timeline.length < 2 ? "Add 2+ highlights" : "Render fragmovie"}
+            {submitting ? "Starting…" : timeline.length < 2 ? "Add 2+ highlights" : "Render Highlite Reel"}
           </button>
         </div>
       </div>
 
-      {needsPro && <div className="alert alert-warn">Fragmovies are a Pro feature. Single clips are still free from any match page.</div>}
+      {needsPro && <div className="alert alert-warn">Highlite Reels are a Pro feature. Single clips are still free from any match page.</div>}
       {error && <div className="alert alert-bad">{error}</div>}
 
       <div className="builder">
@@ -129,7 +129,7 @@ export default function FragmoviePage() {
 
         <section className="frag-center">
           <div className="frag-preview">
-            <span className="frag-preview-title">{title.trim() || "My fragmovie"}</span>
+            <span className="frag-preview-title">{title.trim() || "My Highlite Reel"}</span>
             <span className="frag-preview-style">{styleName} style</span>
             <span className="hl-tile-play" style={{ width: 76, height: 76 }} aria-hidden="true">
               <svg width="26" height="26" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="#fff" /></svg>

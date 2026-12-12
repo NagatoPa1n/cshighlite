@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "@/lib/api";
 import type { Render } from "@/lib/types";
 
@@ -33,7 +34,7 @@ export default function DeleteClipButton({
 
   if (render.status !== "DONE" && render.status !== "FAILED") return null;
   const name = render.title || "Untitled";
-  const kind = render.kind === "FRAGMOVIE" ? "fragmovie" : "clip";
+  const kind = render.kind === "FRAGMOVIE" ? "Highlite Reel" : "clip";
 
   async function remove() {
     setBusy(true);
@@ -61,7 +62,7 @@ export default function DeleteClipButton({
         </button>
       )}
 
-      {open && (
+      {open && createPortal(
         <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && !busy && setOpen(false)}>
           <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby={`del-${render.id}`}
                aria-describedby={`del-d-${render.id}`}>
@@ -81,7 +82,8 @@ export default function DeleteClipButton({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

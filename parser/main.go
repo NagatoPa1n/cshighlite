@@ -4,6 +4,8 @@
 // and publishes results to "parse.results".
 //
 // Local test mode: parser -file path/to/demo.dem   (prints JSON to stdout)
+//
+// Voice mode (render worker): parser -voice path/to/demo.dem -out folder   (voice.json + .ogg clips)
 package main
 
 import (
@@ -40,14 +42,26 @@ type ResultMessage struct {
 	OK      bool    `json:"ok"`
 	Error   string  `json:"error,omitempty"`
 	Result  *Result `json:"result,omitempty"`
+	// Replay: data for the website's 2D replay. The backend saves it to storage as it is.
+	Replay *Replay `json:"replay,omitempty"`
 }
 
 func main() {
 	file := flag.String("file", "", "parse a local demo file and print JSON")
+	replayOut := flag.String("replay", "", "with -file: also write the 2D replay JSON to this file")
+	voiceDemo := flag.String("voice", "", "extract the players' voice chat from this demo (render worker)")
+	voiceOut := flag.String("out", "voice", "with -voice: folder for voice.json and the .ogg clips")
 	flag.Parse()
 
+	if *voiceDemo != "" {
+		if err := extractVoice(*voiceDemo, *voiceOut); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
 	if *file != "" {
-		if err := parseLocal(*file); err != nil {
+		if err := parseLocal(*file, *replayOut); err != nil {
 			log.Fatal(err)
 		}
 		return
@@ -136,7 +150,7 @@ func handle(ctx context.Context, body []byte) ResultMessage {
 	}
 	log.Printf("match %d: %d rounds, %d kills in %s", job.MatchID, len(res.Rounds), len(res.Kills),
 		time.Since(start).Round(time.Millisecond))
-	return ResultMessage{MatchID: job.MatchID, OK: true, Result: res}
+	return ResultMessage{MatchID: job.MatchID, OK: true, Result: res, Replay: res.Replay}
 }
 
 func downloadAndParse(ctx context.Context, url string) (*Result, error) {
@@ -197,7 +211,7 @@ func parseStream(r io.Reader) (*Result, error) {
 	}
 }
 
-func parseLocal(path string) error {
+func parseLocal(path, replayOut string) error {
 	f, err := os.Open(path)
 	if err != nil {
 		return err
@@ -206,6 +220,16 @@ func parseLocal(path string) error {
 	res, err := parseStream(f)
 	if err != nil {
 		return err
+	}
+	if replayOut != "" {
+		data, err := json.Marshal(res.Replay)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(replayOut, data, 0o644); err != nil {
+			return err
+		}
+		log.Printf("replay: %d rounds, %d KB written to %s", len(res.Replay.Rounds), len(data)/1024, replayOut)
 	}
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")

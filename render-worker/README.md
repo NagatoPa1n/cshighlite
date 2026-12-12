@@ -54,3 +54,26 @@ Every video ends with a short end screen: the player's FACEIT level ring, nickna
 - The worker draws it with headless Microsoft Edge (or Chrome; set `BROWSER_EXE` if it is somewhere else),
   turns it into a clip with FFmpeg and joins it after the last highlight, so music and transitions cover it.
 - If no browser is found or drawing fails, the video is still made, just without the end screen.
+
+## Subtitles (voice chat)
+
+Videos can have subtitles of what players say on voice chat, with the speaker's name in their team color.
+The player picks Off, Original, English or Русский on the render form.
+
+1. Download the Windows build of whisper.cpp from https://github.com/ggml-org/whisper.cpp/releases
+   (`whisper-cublas-...-bin-x64.zip` for an NVIDIA GPU, otherwise `whisper-bin-x64.zip`) and unzip it into
+   `tools/whisper`, so `tools/whisper/whisper-cli.exe` exists.
+2. Download the model `ggml-large-v3-turbo.bin` (about 1.6 GB, multilingual) from
+   https://huggingface.co/ggerganov/whisper.cpp/tree/main into `tools/whisper`.
+3. Optional, for Russian: put an Anthropic API key in `.env` as `ANTHROPIC_API_KEY` (lines are translated
+   with Claude; a clip costs a fraction of a cent). English needs no key: Whisper translates by itself.
+4. The demo parser built for Windows, `tools/parser/cshl-parser.exe`: `update-2d-replay.bat` builds it
+   (with Docker). It takes each player's own voice out of the demo (`cshl-parser -voice match.dem -out dir`),
+   once per demo, kept in `work/voice/`.
+5. `npm run check` shows whether everything is found.
+
+With the parser in place, Whisper hears each player's clean voice, one clip at a time, without the
+gunfire around it, and the name on each line is the player who said it. Without it, the voice is cut out
+of the recording's game sound and the name is whoever's mic was on (from the 2D replay's voice data;
+matches parsed before that was added get lines without names until they are re-scanned).
+Your FFmpeg needs libass (the gyan.dev builds have it).

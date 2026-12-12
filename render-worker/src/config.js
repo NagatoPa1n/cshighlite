@@ -25,6 +25,14 @@ export const config = {
   musicDir: path.join(ROOT, "music"),
   // Edge or Chrome, used headless to draw the video end screen (endscreen/endscreen.html)
   browserExe: env("BROWSER_EXE", "") || findBrowser(),
+  // Voice chat subtitles: whisper.cpp's command line program and a multilingual model
+  whisperExe: abs(env("WHISPER_EXE", "tools/whisper/whisper-cli.exe")),
+  whisperModel: abs(env("WHISPER_MODEL", "tools/whisper/ggml-large-v3-turbo.bin")),
+  // The demo parser built for Windows (update-2d-replay.bat): takes the players' clean voice out of demos
+  parserExe: abs(env("PARSER_EXE", "tools/parser/cshl-parser.exe")),
+  // Subtitles translated into Russian: Claude through the Anthropic API (optional)
+  anthropicKey: env("ANTHROPIC_API_KEY", ""),
+  translateModel: env("TRANSLATE_MODEL", "claude-haiku-5-5"),
 };
 
 export const QUEUES = { jobs: "render.jobs", events: "render.events" };

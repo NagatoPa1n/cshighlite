@@ -14,6 +14,8 @@ import gg.cshighlite.render.RenderMessages.RenderEvent;
 import gg.cshighlite.render.RenderMessages.Outro;
 import gg.cshighlite.render.RenderMessages.RenderJobMessage;
 import gg.cshighlite.render.RenderMessages.Segment;
+import gg.cshighlite.render.RenderMessages.VoiceLine;
+import gg.cshighlite.replay.ReplayStore;
 import gg.cshighlite.storage.StorageService;
 import gg.cshighlite.user.User;
 import lombok.RequiredArgsConstructor;
@@ -50,6 +52,7 @@ public class RenderService {
     private final SseHub sse;
     private final AppProperties props;
     private final ObjectMapper json;
+    private final ReplayStore replays;
 
     /** One render job per highlight. */
     @Transactional
@@ -72,18 +75,18 @@ public class RenderService {
     @Transactional
     public RenderJob createFragmovie(User user, List<Long> highlightIds, String title, JsonNode options) {
         if (props.limits().fragmovieProOnly() && user.getPlan() != User.Plan.PRO) {
-            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED, "Fragmovies are a Pro feature");
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED, "Highlite Reels are a Pro feature");
         }
         if (highlightIds == null || highlightIds.size() < 2) {
-            throw bad("A fragmovie needs at least 2 highlights");
+            throw bad("A Highlite Reel needs at least 2 highlights");
         }
         if (highlightIds.size() > MAX_FRAGMOVIE_CLIPS) {
-            throw bad("A fragmovie can have at most " + MAX_FRAGMOVIE_CLIPS + " highlights");
+            throw bad("A Highlite Reel can have at most " + MAX_FRAGMOVIE_CLIPS + " highlights");
         }
         checkDailyLimit(user, 1);
         List<Highlight> list = loadOwned(user, highlightIds);
         checkCamera(list, options);
-        String name = (title == null || title.isBlank()) ? "My fragmovie" : title.trim();
+        String name = (title == null || title.isBlank()) ? "My Highlite Reel" : title.trim();
         return newJob(user, RenderJob.Kind.FRAGMOVIE, name, list, options);
     }
 
@@ -244,6 +247,7 @@ public class RenderService {
         jobs.save(job);
 
         List<Segment> segments = new ArrayList<>();
+        Map<Long, JsonNode> replayCache = new HashMap<>();
         for (Highlight h : list) {
             Match m = h.getMatch();
             segments.add(new Segment(h.getId(), m.getId(),
@@ -254,7 +258,8 @@ public class RenderService {
                     h.getClipParts() == null ? null
                             : h.parts().stream().map(p -> List.of(p[0], p[1])).toList(),
                     h.getKillTicks() == null ? null : h.killTickList(),
-                    h.getKillVictims() == null ? null : h.killVictimList()));
+                    h.getKillVictims() == null ? null : h.killVictimList(),
+                    voiceLines(m, h, replayCache)));
         }
         RenderJobMessage msg = new RenderJobMessage(job.getId(), kind.name(), title, options, segments,
                 storage.internalPutUrl(videoKey(job.getId()), Duration.ofHours(12)),
@@ -269,6 +274,45 @@ public class RenderService {
             }
         });
         return job;
+    }
+
+    /**
+     * Who talked when during a highlight (plus a second either side), from the match's 2D replay.
+     * Null when the match has no replay or it was made before voice was recorded: the worker then
+     * writes subtitles without names.
+     */
+    private List<VoiceLine> voiceLines(Match m, Highlight h, Map<Long, JsonNode> cache) {
+        if (m.getReplayKey() == null) return null;
+        JsonNode replay = cache.computeIfAbsent(m.getId(), id -> {
+            try {
+                return replays.load(m.getReplayKey());
+            } catch (Exception e) {
+                log.warn("Match {}: could not read the 2D replay for subtitles: {}", id, e.getMessage());
+                return null;
+            }
+        });
+        if (replay == null) return null;
+        int tickRate = Math.max(1, replay.path("tickRate").asInt(64));
+        int from = h.getStartTick() - tickRate;
+        int to = h.getEndTick() + tickRate;
+        for (JsonNode round : replay.path("rounds")) {
+            if (round.path("n").asInt() != h.getRound()) continue;
+            if (!round.has("voice")) return null;
+            Map<Integer, String> teams = new HashMap<>();
+            for (JsonNode rp : round.path("players")) teams.put(rp.path("p").asInt(), rp.path("team").asText());
+            JsonNode players = replay.path("players");
+            List<VoiceLine> out = new ArrayList<>();
+            for (JsonNode v : round.path("voice")) {
+                int start = v.path("start").asInt();
+                int end = v.path("end").asInt();
+                if (end < from || start > to) continue;
+                int p = v.path("p").asInt(-1);
+                String name = p >= 0 && p < players.size() ? players.get(p).path("name").asText() : "";
+                out.add(new VoiceLine(name, teams.getOrDefault(p, ""), start, end));
+            }
+            return out;
+        }
+        return null;
     }
 
     /** Loads highlights in the requested order and checks they come from the user's own matches. */

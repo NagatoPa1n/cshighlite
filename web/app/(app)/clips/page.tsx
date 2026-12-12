@@ -41,7 +41,7 @@ export default function ClipsPage() {
           <h1>My clips</h1>
           <p className="muted">Your finished videos, newest first.</p>
         </div>
-        <Link href="/fragmovie" className="btn btn-sm">Build a fragmovie</Link>
+        <Link href="/fragmovie" className="btn btn-sm">Build a Highlite Reel</Link>
       </div>
 
       {error && <div className="alert alert-bad">{error}</div>}
@@ -52,7 +52,7 @@ export default function ClipsPage() {
           <div className="render-list">
             {active.map((r) => (
               <Link key={r.id} href={`/renders/${r.id}`} className="render-row">
-                <span className="render-kind">{r.kind === "FRAGMOVIE" ? "Fragmovie" : "Clip"}</span>
+                <span className="render-kind">{r.kind === "FRAGMOVIE" ? "Highlite Reel" : "Clip"}</span>
                 <span className="render-title">{r.title || "Untitled"}</span>
                 <span className="muted small">{timeAgo(r.createdAt)}</span>
                 <span className="progress mini"><span style={{ width: `${r.progress}%` }} /></span>
@@ -88,7 +88,7 @@ export default function ClipsPage() {
                       <svg width="14" height="14" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="#fff" /></svg>
                     </span>
                   )}
-                  <span className="clip-kind">{c.kind === "FRAGMOVIE" ? "Fragmovie" : "Clip"}</span>
+                  <span className="clip-kind">{c.kind === "FRAGMOVIE" ? "Highlite Reel" : "Clip"}</span>
                 </span>
                 <span className="clip-card-body">
                   <span className="clip-title">{c.title || "Untitled"}</span>
@@ -111,7 +111,7 @@ export default function ClipsPage() {
             {failed.map((r) => (
               <div key={r.id} className="render-row-wrap">
                 <Link href={`/renders/${r.id}`} className="render-row" title={r.error ?? undefined}>
-                  <span className="render-kind">{r.kind === "FRAGMOVIE" ? "Fragmovie" : "Clip"}</span>
+                  <span className="render-kind">{r.kind === "FRAGMOVIE" ? "Highlite Reel" : "Clip"}</span>
                   <span className="render-title">{r.title || "Untitled"}</span>
                   <span className="muted small">{timeAgo(r.createdAt)}</span>
                   <StatusBadge {...RENDER_STATUS[r.status]} />

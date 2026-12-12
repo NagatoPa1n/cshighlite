@@ -3,7 +3,8 @@ import path from "node:path";
 import { config, videoSettings } from "./config.js";
 import { Cs2 } from "./cs2.js";
 import { getDemo } from "./demo.js";
-import { endScreen, finish, prepareSegment, thumbnail, videoSize } from "./edit.js";
+import { INTRO_SECONDS, introPicture, recordFps } from "./cinematic.js";
+import { endScreen, finish, imageClip, prepareSegment, thumbnail, videoSize } from "./edit.js";
 import { log } from "./log.js";
 import { applyView, loadDemo, recordHighlight, setupRecording } from "./record.js";
 
@@ -29,7 +30,8 @@ export async function render(job, report) {
   const recordings = [];
   try {
     await cs2.start(...video.record);
-    await setupRecording(cs2, video.fps);
+    // Motion blur records twice the frames and blends them later.
+    await setupRecording(cs2, recordFps(job.options, video.fps));
     report("RECORDING", 5);
 
     let loaded = null;
@@ -70,8 +72,18 @@ export async function render(job, report) {
   report("ENCODING", 72);
   const parts = [];
   for (const [i, rec] of recordings.entries()) {
-    parts.push(await prepareSegment(rec, job.options, path.join(workDir, `part-${i + 1}.mp4`), video));
+    parts.push(await prepareSegment(rec, job.options, path.join(workDir, `part-${i + 1}.mp4`), video,
+      { segment: segments[i], index: i, total: recordings.length, workDir }));
     report("ENCODING", 72 + Math.round(((i + 1) / recordings.length) * 18));
+  }
+  // Intro title card (Highlite Reel option). A failure here never fails the video.
+  if (job.options?.intro) {
+    try {
+      const png = await introPicture(job, path.join(workDir, "intro.png"), video.out);
+      parts.unshift(await imageClip(png, INTRO_SECONDS, path.join(workDir, "part-intro.mp4"), video));
+    } catch (e) {
+      log(`intro card skipped: ${e.message}`);
+    }
   }
   // End screen with the player's FACEIT level + CSHighlite ad. A failure here never fails the video.
   if (job.outro) {
@@ -91,7 +103,7 @@ export async function render(job, report) {
 
   // Keep the console log and final video of the last jobs for checking; drop the big recordings.
   for (const entry of fs.readdirSync(workDir)) {
-    if (entry.startsWith("seg-") || entry.startsWith("part-") || entry === "joined.mp4") {
+    if (entry.startsWith("seg-") || entry.startsWith("part-") || entry.startsWith("beat-") || entry === "joined.mp4") {
       fs.rmSync(path.join(workDir, entry), { recursive: true, force: true });
     }
   }

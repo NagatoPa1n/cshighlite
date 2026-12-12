@@ -70,7 +70,7 @@ export default function RenderPage() {
   const status = RENDER_STATUS[render.status];
   const stepIndex = STEPS.findIndex((s) => s.status === render.status);
 
-  const kindLabel = render.kind === "FRAGMOVIE" ? "Fragmovie" : "Clip";
+  const kindLabel = render.kind === "FRAGMOVIE" ? "Highlite Reel" : "Clip";
   const done = render.status === "DONE" && !!render.videoUrl;
 
   return (
@@ -134,7 +134,7 @@ export default function RenderPage() {
           <div className="panel">
             <h2>More</h2>
             <Link href="/matches" className="btn btn-ghost btn-block">Render more highlights</Link>
-            <Link href="/fragmovie" className="btn btn-ghost btn-block">Make a fragmovie</Link>
+            <Link href="/fragmovie" className="btn btn-ghost btn-block">Make a Highlite Reel</Link>
             <DeleteClipButton render={render} onDeleted={() => router.push("/clips")} />
           </div>
         </aside>

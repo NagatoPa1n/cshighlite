@@ -90,6 +90,11 @@ public class StorageService {
         s3.putObject(PutObjectRequest.builder().bucket(bucket).key(key).build(), RequestBody.fromInputStream(in, size));
     }
 
+    /** Reads a whole stored file. For small files only (a 2D replay is a few MB at most). */
+    public byte[] download(String key) {
+        return s3.getObjectAsBytes(GetObjectRequest.builder().bucket(bucket).key(key).build()).asByteArray();
+    }
+
     /** Deletes a stored file. Deleting a file that isn't there is not an error. */
     public void delete(String key) {
         s3.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());

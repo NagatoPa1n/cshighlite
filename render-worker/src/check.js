@@ -23,7 +23,15 @@ const reachable = await new Promise((resolve) => {
 });
 ok(`RabbitMQ at ${rabbit.hostname}:${rabbit.port || 5672}`, reachable, "docker compose up -d rabbitmq");
 
+ok(`Whisper (voice chat subtitles): ${config.whisperExe}`, fs.existsSync(config.whisperExe),
+  "optional: unzip whisper.cpp into tools/whisper (see README: Subtitles)");
+ok(`Whisper model: ${config.whisperModel}`, fs.existsSync(config.whisperModel),
+  "optional: put ggml-large-v3-turbo.bin in tools/whisper");
+ok(`Demo parser (clean voice for subtitles): ${config.parserExe}`, fs.existsSync(config.parserExe),
+  "optional: run update-2d-replay.bat to build it; without it subtitles use the game sound");
+console.log(`Russian subtitles: ${config.anthropicKey ? "on (ANTHROPIC_API_KEY set)" : "off: set ANTHROPIC_API_KEY to translate into Russian"}`);
+
 const music = fs.existsSync(config.musicDir)
   ? fs.readdirSync(config.musicDir).filter((f) => /\.(mp3|m4a|ogg|wav)$/i.test(f))
   : [];
-console.log(`Music tracks in music/: ${music.length ? music.join(", ") : "none (fragmovies render without music)"}`);
+console.log(`Music tracks in music/: ${music.length ? music.join(", ") : "none (Highlite Reels render without music)"}`);

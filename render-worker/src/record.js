@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { config } from "./config.js";
-import { joinTakes } from "./edit.js";
+import { duration, joinTakes } from "./edit.js";
 import { log } from "./log.js";
-import { CAMERAS, planShots } from "./shots.js";
+import { CAMERAS, ENEMY_POV_SPEED, planShots } from "./shots.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -17,6 +17,7 @@ export async function setupRecording(cs2, fps = config.fps) {
     `mirv_streams settings add ffmpeg cshl "-c:v libx264 -preset ultrafast -crf 16 -pix_fmt yuv420p {QUOTE}{AFX_STREAM_PATH}\\video.mp4{QUOTE}"`,
   );
   await cs2.run(`mirv_streams record fps ${fps}`);
+  cs2.recordFps = fps; // more frames take longer to record: the waits below scale with it
   await cs2.run("mirv_streams record screen enabled 1");
   await cs2.run("mirv_streams record screen settings cshl");
   await cs2.run("mirv_streams record startMovieWav 1");
@@ -100,7 +101,9 @@ export async function recordSegment(cs2, segment, outDir, options, tickRate = 64
   await applyVoice(cs2, segment, options);
   await sleep(500);
 
-  const done = cs2.waitForOutput(/CSHL_SEGMENT_DONE/, Math.max(120, seconds * 8) * 1000);
+  // About 8 s per second of play at 120 fps; slow motion records more frames (see recordFps).
+  const slower = Math.max(1, (cs2.recordFps ?? config.fps) / 120);
+  const done = cs2.waitForOutput(/CSHL_SEGMENT_DONE/, Math.max(120, seconds * 8 * slower) * 1000);
   await cs2.run("demo_resume");
   await done;
 
@@ -111,7 +114,9 @@ export async function recordSegment(cs2, segment, outDir, options, tickRate = 64
   const killTimes = (segment.killTicks ?? [])
     .filter((t) => t >= segment.startTick && t <= segment.endTick)
     .map((t) => (t - segment.startTick) / tickRate);
-  return { video, audio, seconds, killTimes };
+  // Which demo ticks this recording shows (for voice chat subtitles).
+  const timeline = [{ at: 0, startTick: segment.startTick, endTick: segment.endTick, tickRate, speed: 1 }];
+  return { video, audio, seconds, killTimes, timeline };
 }
 
 /**
@@ -129,7 +134,10 @@ export async function recordHighlight(cs2, segment, outDir, options, tickRate = 
     log(`round ${segment.round} (${segment.label}): ${camera} camera, ${shots.length} shots`);
     const takes = [];
     for (const [i, shot] of shots.entries()) {
-      takes.push(await recordSegment(cs2, { ...segment, ...shot }, path.join(outDir, `shot-${i + 1}`), options, tickRate));
+      const take = await recordSegment(cs2, { ...segment, ...shot }, path.join(outDir, `shot-${i + 1}`), options, tickRate);
+      // Shots through an enemy's eyes play a little faster.
+      if (shot.pov !== segment.playerName) take.speed = ENEMY_POV_SPEED;
+      takes.push(take);
     }
     return joinTakes(takes, outDir);
   }
@@ -164,15 +172,30 @@ function findFile(dir, ext) {
   return best;
 }
 
-/** HLAE's FFmpeg keeps writing for a moment after recording ends: wait until the file stops growing. */
+/**
+ * HLAE's FFmpeg keeps writing for a while after recording ends (at 120 fps it can lag behind),
+ * and an MP4 can only be read once its index is written at the very end. Wait until the file
+ * stops growing and, for videos, until FFprobe can read it.
+ */
 async function waitForFile(dir, ext) {
   let last = -1;
-  for (let i = 0; i < 120; i++) {
+  let lastError = null;
+  // High frame rate recordings (slow motion) can keep HLAE's FFmpeg busy for minutes.
+  for (let i = 0; i < 300; i++) {
     const file = findFile(dir, ext);
     const size = file ? fs.statSync(file).size : -1;
-    if (file && size > 0 && size === last) return file;
+    if (file && size > 0 && size === last) {
+      if (ext !== ".mp4") return file;
+      try {
+        await duration(file);
+        return file;
+      } catch (e) {
+        lastError = e; // not finished yet: keep waiting
+      }
+    }
     last = size;
     await sleep(1000);
   }
+  if (lastError) throw new Error(`HLAE's recording never finished: ${lastError.message}`);
   throw new Error(`HLAE did not produce a ${ext} file in ${dir}. See the CS2 console log for details.`);
 }

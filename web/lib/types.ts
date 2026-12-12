@@ -1,7 +1,8 @@
 // JSON shapes returned by the backend (see backend/.../web/Dtos.java).
 
 export type MatchStatus = "NEW" | "DOWNLOADING" | "PARSING" | "READY" | "NO_DEMO" | "FAILED";
-export type HighlightType = "ACE" | "FOUR_K" | "THREE_K" | "CLUTCH" | "ENTRY" | "SPECIAL";
+/** CUSTOM: cut by hand in the 2D replay. */
+export type HighlightType = "ACE" | "FOUR_K" | "THREE_K" | "CLUTCH" | "ENTRY" | "SPECIAL" | "CUSTOM";
 export type RenderStatus = "QUEUED" | "RECORDING" | "ENCODING" | "DONE" | "FAILED";
 
 export interface Me {
@@ -26,6 +27,8 @@ export interface Match {
   error: string | null;
   myHighlights: number;
   myTags: string[];
+  /** A 2D replay exists (GET /api/matches/{id}/replay). */
+  hasReplay: boolean;
 }
 
 export interface Highlight {
@@ -59,6 +62,46 @@ export interface Render {
   createdAt: string;
 }
 
+/** A clip cut by hand in the 2D replay: whose eyes, which round, which ticks. */
+export interface CutRequest {
+  round: number;
+  startTick: number;
+  endTick: number;
+  steamId: string;
+  title?: string;
+}
+
+/**
+ * 2D replay of a match, made by the demo parser (parser/replay.go). Positions are game units;
+ * lib/maps.ts turns them into map-picture pixels.
+ */
+export interface Replay {
+  v: number;
+  map: string;
+  tickRate: number;
+  /** Ticks between two frames. */
+  step: number;
+  players: { steamId: string; name: string }[];
+  /** Weapon names; frames hold an index into this list. */
+  weapons: string[];
+  rounds: ReplayRound[];
+}
+
+export interface ReplayRound {
+  n: number;
+  start: number;
+  end: number;
+  winner: "T" | "CT" | "";
+  /** p: index into Replay.players. Frames list the players in this order. */
+  players: { p: number; team: "T" | "CT"; money: number; slot?: number }[];
+  /** One frame per `step` ticks: 6 numbers per player (x, y, yaw, hp, weapon, flags). */
+  frames: number[][];
+  /** a / v: attacker / victim player index (-1 = world). */
+  kills: { tick: number; a: number; v: number; w: string; hs?: boolean; wb?: boolean }[];
+  nades: { type: "smoke" | "molotov" | "flash" | "he"; start: number; end: number; x: number; y: number; by: number }[];
+  bomb?: { plant: number; site: string; x: number; y: number; defused?: number; exploded?: number };
+}
+
 /** Sent as "options" with a render request; the render worker reads it. */
 export interface RenderOptions {
   format: "16:9" | "9:16";
@@ -73,7 +116,26 @@ export interface RenderOptions {
   hideHud: boolean;
   /** Whose voice chat is heard: the recorded player's team, everyone, or nobody. */
   voice: "team" | "all" | "off";
+  /** Voice chat subtitles with player names: off, as spoken, or translated to English / Russian. */
+  subtitles?: "off" | "original" | "en" | "ru";
   music?: string;
+  /** Highlite Reel look preset: "cinematic" | "hype" | "clean" | "custom" (settings changed by hand). */
   style?: string;
+  /** Between plays: "cut" | "flash" | "fade" | "whip" | "zoom" | "slide". */
   transition?: string;
+  // Cinematic options (Highlite Reels and single clips); off when missing.
+  /** "natural" | "punchy" | "teal-orange" | "warm" | "cold" | "bw" */
+  grade?: string;
+  /** Fast into each kill, hard slow motion on the shot. */
+  speedRamp?: boolean;
+  /** Records twice the frames and blends them: smoother, filmic motion (recording takes longer). */
+  motionBlur?: boolean;
+  /** Black bars top and bottom (2.39:1), landscape only. */
+  letterbox?: boolean;
+  /** Cuts between plays land on the music's beat. */
+  beatSync?: boolean;
+  /** Title card before the first play. */
+  intro?: boolean;
+  /** Player, play and map shown over the start of each play. */
+  nameTags?: boolean;
 }
