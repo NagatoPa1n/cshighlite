@@ -331,8 +331,8 @@ function speakerOf(line, talk) {
 
 /** Subtitle file: white text with a dark outline, the speaker's name in their team color. */
 export function toAss(lines, [w, h], bar = 0) {
-  const size = Math.round(Math.min(w, h) * 0.045);
-  const marginV = Math.round(bar + Math.min(w, h) * (h > w ? 0.22 : 0.07));
+  const size = Math.round(Math.min(w, h) * 0.04);
+  const marginV = Math.round(bar + Math.min(w, h) * (h > w ? 0.22 : 0.045));
   const head = [
     "[Script Info]", "ScriptType: v4.00+", `PlayResX: ${w}`, `PlayResY: ${h}`, "WrapStyle: 0", "ScaledBorderAndShadow: yes", "",
     "[V4+ Styles]",
