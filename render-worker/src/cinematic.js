@@ -90,6 +90,28 @@ export function mapTime(pieces, t) {
   return out;
 }
 
+const AUDIO_RATE = 48000;
+const EDGE_FADE = 0.01; // seconds faded at each speed change, so the cut doesn't click
+
+/**
+ * Sound filters for one speed piece (its sound is 48 kHz, starting at 0).
+ * Slowed: played slower and deeper, like a tape (asetrate). Stretching the sound to keep its pitch
+ * (atempo) turns gunshots into warbly, metallic noise at 0.5x and below; this has no such artifacts,
+ * and it is the deep "slow motion boom" of movie edits. Sped up (speed ramps, 1.4x): atempo, which is
+ * clean at that speed. Each piece fades in/out over 10 ms where it meets another one.
+ */
+export function pieceAudio(piece, first, last) {
+  const f = [];
+  if (piece.speed < 1) f.push(`asetrate=${Math.round(AUDIO_RATE * piece.speed)}`, `aresample=${AUDIO_RATE}`);
+  else if (piece.speed > 1) f.push(atempo(piece.speed));
+  if (!first) f.push(`afade=t=in:d=${EDGE_FADE}`);
+  if (!last && piece.to !== null) {
+    const len = (piece.to - piece.from) / piece.speed;
+    if (len > 3 * EDGE_FADE) f.push(`afade=t=out:st=${(len - EDGE_FADE).toFixed(4)}:d=${EDGE_FADE}`);
+  }
+  return f.join(",");
+}
+
 /** atempo only takes 0.5..2 per step in older FFmpeg: chain steps for other speeds. */
 export function atempo(speed) {
   const steps = [];

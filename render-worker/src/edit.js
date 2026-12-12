@@ -6,8 +6,8 @@ import { pathToFileURL } from "node:url";
 import { config, ROOT } from "./config.js";
 import { log } from "./log.js";
 import {
-  atempo, barsFilter, beatLengths, detectBeat, frameRate, gradeFilter, letterboxBar, mapTime, nameTagPicture, NAME_TAG,
-  slowMotionMode, speedPieces, toVideoFps,
+  barsFilter, beatLengths, detectBeat, frameRate, gradeFilter, letterboxBar, mapTime, nameTagPicture, NAME_TAG,
+  pieceAudio, slowMotionMode, speedPieces, toVideoFps,
 } from "./cinematic.js";
 import { makeSubtitles } from "./subtitles.js";
 
@@ -162,9 +162,9 @@ export async function prepareSegment(rec, options, outFile, video, extra = {}) {
     parts.push(`[1:a]aresample=48000,asplit=${n}${pieces.map((_, i) => `[sa${i}]`).join("")}`);
     pieces.forEach((p, i) => {
       const pts = p.speed === 1 ? "PTS-STARTPTS" : `(PTS-STARTPTS)/${p.speed}`;
-      const tempo = p.speed === 1 ? "" : `,${atempo(p.speed)}`;
+      const sound = pieceAudio(p, i === 0, i === n - 1);
       parts.push(`[sv${i}]trim=${range(p)},setpts=${pts},${toVideoFps(recFps, p.speed, video.fps, motionBlur)}[pv${i}]`);
-      parts.push(`[sa${i}]atrim=${range(p)},asetpts=PTS-STARTPTS${tempo}[pa${i}]`);
+      parts.push(`[sa${i}]atrim=${range(p)},asetpts=PTS-STARTPTS${sound ? `,${sound}` : ""}[pa${i}]`);
     });
     // fps= again after the join keeps the file at one constant frame rate (players and Instagram
     // handle that better than a changing one).
