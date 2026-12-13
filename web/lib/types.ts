@@ -106,7 +106,7 @@ export interface ReplayRound {
 export interface RenderOptions {
   format: "16:9" | "9:16";
   /** Whose eyes: the player, each victim (enemy), or the player with a replay of each kill from the victim. */
-  camera: "pov" | "enemy" | "killcam";
+  camera: "pov" | "enemy" | "killcam" | "replays";
   killfeed: boolean;
   /** Video size: HD 720p, Full HD 1080p or 2K 1440p. */
   quality: "hd" | "fhd" | "2k";

@@ -185,7 +185,7 @@ public class RenderService {
      */
     private void checkCamera(List<Highlight> list, JsonNode options) {
         String camera = options == null ? "pov" : options.path("camera").asText("pov");
-        if (!"enemy".equals(camera) && !"killcam".equals(camera)) return;
+        if (!"enemy".equals(camera) && !"killcam".equals(camera) && !"replays".equals(camera)) return;
         // Highlights without kills (e.g. a clutch won on the bomb) have no victims and use the player's POV.
         List<Highlight> missing = list.stream().filter(h -> h.getKillCount() > 0 && h.getKillVictims() == null).toList();
         if (missing.isEmpty()) return;

@@ -5,6 +5,8 @@
  *   "enemy"   each kill through the eyes of the player who dies: from 3 s before to just after
  *   "killcam" the player's POV, and after each kill (or quick burst of kills) a short replay
  *             of it from each victim's eyes
+ *   "replays" the player's whole POV first, uninterrupted; after the last kill, every kill again
+ *             from the eyes of the player who died
  *
  * A shot is { startTick, endTick, pov, killTicks }: pov = in-game name to spectate,
  * killTicks = kills shown in that shot (for slow motion).
@@ -18,7 +20,7 @@ const CUT_AFTER_KILL = 0.3; // the player's view keeps running this long before 
 const BURST_GAP = 1.5; // kills closer than this are shown together, then replayed together
 const MIN_SHOT = 0.3; // shorter pieces of the player's view are dropped
 
-export const CAMERAS = ["pov", "enemy", "killcam"];
+export const CAMERAS = ["pov", "enemy", "killcam", "replays"];
 
 /** The player's kills with known victims, in order: [{ tick, victim }]. */
 export function knownKills(segment) {
@@ -42,7 +44,7 @@ function windowsOf(segment) {
  * (camera "pov", or the victims of this highlight are unknown).
  */
 export function planShots(segment, camera, tickRate = 64) {
-  if (camera !== "enemy" && camera !== "killcam") return null;
+  if (camera !== "enemy" && camera !== "killcam" && camera !== "replays") return null;
   const kills = knownKills(segment);
   if (kills.length === 0) return null;
   const s = (seconds) => Math.round(seconds * tickRate);
@@ -54,6 +56,26 @@ export function planShots(segment, camera, tickRate = 64) {
       pov: k.victim,
       killTicks: [k.tick],
     }));
+  }
+
+  // Replays: the player's windows as they are, then each kill from its victim's eyes.
+  if (camera === "replays") {
+    const me = segment.playerName;
+    const shots = windowsOf(segment).map(([w0, w1]) => ({
+      startTick: w0,
+      endTick: w1,
+      pov: me,
+      killTicks: kills.filter((k) => k.tick >= w0 && k.tick <= w1).map((k) => k.tick),
+    }));
+    for (const k of kills) {
+      shots.push({
+        startTick: Math.max(0, k.tick - s(REPLAY_BEFORE)),
+        endTick: k.tick + s(AFTER_DEATH),
+        pov: k.victim,
+        killTicks: [k.tick],
+      });
+    }
+    return shots;
   }
 
   // Killcam: walk through the player's windows; after each burst of kills, replay them.

@@ -83,7 +83,7 @@ export default function RenderOptionsForm({ value, onChange, fragmovie }: Props)
       <div className="field">
         <span className="field-label">{o.camera}</span>
         <div className="segmented">
-          {(["pov", "enemy", "killcam"] as const).map((v) => (
+          {(["pov", "enemy", "killcam", "replays"] as const).map((v) => (
             <button key={v} type="button" className={value.camera === v ? "on" : ""} onClick={() => set({ camera: v })}>
               {o.cameras[v]}
             </button>
@@ -94,6 +94,9 @@ export default function RenderOptionsForm({ value, onChange, fragmovie }: Props)
         )}
         {value.camera === "killcam" && (
           <span className="field-hint">{o.killcamHint}</span>
+        )}
+        {value.camera === "replays" && (
+          <span className="field-hint">{o.replaysHint}</span>
         )}
         {value.camera !== "pov" && (
           <span className="field-hint">{o.oldMatchHint}</span>
