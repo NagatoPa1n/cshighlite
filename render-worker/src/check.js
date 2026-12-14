@@ -29,7 +29,7 @@ ok(`Whisper model: ${config.whisperModel}`, fs.existsSync(config.whisperModel),
   "optional: put ggml-large-v3-turbo.bin in tools/whisper");
 ok(`Demo parser (clean voice for subtitles): ${config.parserExe}`, fs.existsSync(config.parserExe),
   "optional: run update-2d-replay.bat to build it; without it subtitles use the game sound");
-console.log(`Russian subtitles: ${config.anthropicKey ? "on (ANTHROPIC_API_KEY set)" : "off: set ANTHROPIC_API_KEY to translate into Russian"}`);
+console.log(`Russian subtitles: ${config.anthropicKey ? "Claude (ANTHROPIC_API_KEY set), free Google Translate if it fails" : "free Google Translate (set ANTHROPIC_API_KEY to use Claude)"}`);
 
 const music = fs.existsSync(config.musicDir)
   ? fs.readdirSync(config.musicDir).filter((f) => /\.(mp3|m4a|ogg|wav)$/i.test(f))

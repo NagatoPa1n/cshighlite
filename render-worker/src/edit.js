@@ -6,7 +6,8 @@ import { pathToFileURL } from "node:url";
 import { config, ROOT } from "./config.js";
 import { log } from "./log.js";
 import {
-  barsFilter, beatLengths, detectBeat, frameRate, gradeFilter, letterboxBar, mapTime, nameTagPicture, NAME_TAG,
+  barsFilter, beatLengths, detectBeat, frameRate, gradeFilter, hitFxFilter, KILL_COUNT, killCountPicture, letterboxBar,
+  mapTime, nameTagPicture, NAME_TAG,
   pieceAudio, slowMotionMode, speedPieces, toVideoFps,
 } from "./cinematic.js";
 import { makeSubtitles } from "./subtitles.js";
@@ -98,15 +99,53 @@ export async function joinTakes(takes, outDir) {
   const seconds = lengths.reduce((a, b) => a + b, 0);
   // Kill times move by the length of the takes before them.
   const killTimes = [];
+  const killTicks = []; // the demo tick of each of those kills (null when unknown)
+  const killReplay = []; // true for kills shown in a replay shot (no slow motion there)
   const timeline = []; // which demo ticks each stretch of the joined video shows (for subtitles)
   let offset = 0;
   takes.forEach((t, i) => {
-    for (const k of t.killTimes ?? []) killTimes.push(offset + Math.min(k / speeds[i], lengths[i]));
+    const ticks = alignedTicks(t);
+    (t.killTimes ?? []).forEach((k, j) => {
+      killTimes.push(offset + Math.min(k / speeds[i], lengths[i]));
+      killTicks.push(ticks[j]);
+      killReplay.push(t.replay === true);
+    });
     for (const p of t.timeline ?? []) timeline.push({ ...p, at: offset + p.at / speeds[i], speed: p.speed * speeds[i] });
     offset += lengths[i];
   });
   log(`joined ${takes.length} kill moments into ${seconds.toFixed(1)}s`);
-  return { video, audio, seconds, killTimes, timeline };
+  return { video, audio, seconds, killTimes, killTicks, killReplay, timeline };
+}
+
+/** A recording's kill ticks, one per kill time (null where unknown, e.g. kill times guessed from the end). */
+function alignedTicks(rec) {
+  const times = rec.killTimes ?? [];
+  const ticks = Array.isArray(rec.killTicks) && rec.killTicks.length === times.length ? rec.killTicks : [];
+  return times.map((_, i) => ticks[i] ?? null);
+}
+
+/**
+ * Kill counter: when each kill's badge appears in the prepared video, and its number (1 = first kill
+ * of the play). A kill shown twice (killcam, replays) is only counted the first time.
+ * kills: [{ time (seconds into the recording), tick }] in the order they were recorded.
+ */
+export function counterMoments(kills, pieces) {
+  const known = kills.filter((k) => k.tick !== null);
+  const order = [...new Set(known.map((k) => k.tick))].sort((a, b) => a - b);
+  const seen = new Set();
+  const out = [];
+  let guess = 0;
+  for (const k of [...kills].sort((a, b) => a.time - b.time)) {
+    let n;
+    if (k.tick === null) n = ++guess;
+    else {
+      if (seen.has(k.tick)) continue;
+      seen.add(k.tick);
+      n = order.indexOf(k.tick) + 1;
+    }
+    out.push({ at: mapTime(pieces, k.time), n });
+  }
+  return out;
 }
 
 /** What finish() needs to know about each prepared part: where its last kill lands (seconds). */
@@ -135,9 +174,15 @@ export async function prepareSegment(rec, options, outFile, video, extra = {}) {
   else inputs.push("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo");
 
   const total = await duration(rec.video);
-  const known = (rec.killTimes ?? []).filter((k) => k <= total);
+  const ticks = alignedTicks(rec);
+  const knownKills = (rec.killTimes ?? [])
+    .map((time, i) => ({ time, tick: ticks[i], replay: rec.killReplay?.[i] === true }))
+    .filter((k) => k.time <= total);
+  const known = knownKills.map((k) => k.time);
   const kills = known.length > 0 ? known : [Math.max(0, total - POST_ROLL_SECONDS)];
-  const pieces = speedPieces(kills, slowMotionMode(options), options?.speedRamp === true, total);
+  // Replay shots ("My POV + replays") play at their own steady speed: slow motion only on the player's kills.
+  const slowKills = knownKills.some((k) => k.replay) ? knownKills.filter((k) => !k.replay).map((k) => k.time) : kills;
+  const pieces = speedPieces(slowKills, slowMotionMode(options), options?.speedRamp === true, total);
 
   // Name tag over the first seconds (a failure only drops the tag).
   const bar = letterboxBar(options, w, h);
@@ -150,6 +195,29 @@ export async function prepareSegment(rec, options, outFile, video, extra = {}) {
     } catch (e) {
       log(`name tag skipped: ${e.message}`);
       tag = null;
+    }
+  }
+
+  // Kill counter badges (a failure only drops them).
+  const counters = [];
+  if (options?.killCounter) {
+    try {
+      const pics = new Map();
+      const counterInputs = [];
+      const moments = counterMoments(knownKills.length > 0 ? knownKills : kills.map((time) => ({ time, tick: null })), pieces);
+      for (const m of moments) {
+        if (!pics.has(m.n)) {
+          const dir = extra.workDir ?? path.dirname(outFile);
+          pics.set(m.n, await killCountPicture(m.n, path.join(dir, `killcount-${m.n}-${w}x${h}.png`), video.out));
+        }
+        const { show, fadeIn, fadeOut } = KILL_COUNT;
+        counterInputs.push("-loop", "1", "-framerate", String(video.fps), "-t", (m.at + show + 0.1).toFixed(3), "-i", pics.get(m.n));
+        counters.push({ ...m, fadeIn, fadeOut, show });
+      }
+      inputs.push(...counterInputs);
+    } catch (e) {
+      log(`kill counter skipped: ${e.message}`);
+      counters.length = 0;
     }
   }
 
@@ -174,12 +242,26 @@ export async function prepareSegment(rec, options, outFile, video, extra = {}) {
     parts.push(`[0:v]${toVideoFps(recFps, 1, video.fps, motionBlur)},${look}[vs]`, "[1:a]aresample=48000[a]");
   }
   let cur = "[vs]";
+  // Hit flash and camera shake on every kill shown (replays included).
+  const hit = options?.hitFx ? hitFxFilter(kills.map((k) => mapTime(pieces, k)), video.out) : "";
+  if (hit) {
+    parts.push(`${cur}${hit}[vh]`);
+    cur = "[vh]";
+  }
   if (tag) {
     const { start, end, fade } = NAME_TAG;
     parts.push(`[2:v]format=rgba,scale=${w}:${h},fade=t=in:st=${start}:d=${fade}:alpha=1,fade=t=out:st=${(end - fade).toFixed(2)}:d=${fade}:alpha=1[tag]`);
     parts.push(`${cur}[tag]overlay=0:0:eof_action=pass,format=yuv420p[vt]`);
     cur = "[vt]";
   }
+  const firstCounter = tag ? 3 : 2;
+  counters.forEach((c, i) => {
+    const out = `[c${i}]`;
+    parts.push(`[${firstCounter + i}:v]format=rgba,scale=${w}:${h},fade=t=in:st=${c.at.toFixed(3)}:d=${c.fadeIn}:alpha=1,` +
+      `fade=t=out:st=${(c.at + c.show - c.fadeOut).toFixed(3)}:d=${c.fadeOut}:alpha=1${out}`);
+    parts.push(`${cur}${out}overlay=0:0:eof_action=pass,format=yuv420p[vc${i}]`);
+    cur = `[vc${i}]`;
+  });
   // Voice chat subtitles (a failure only drops them). The file is read from workDir (cwd below), so
   // no Windows path has to be escaped inside the filter.
   let subs = null;

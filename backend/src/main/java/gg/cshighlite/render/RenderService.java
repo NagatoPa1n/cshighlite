@@ -41,7 +41,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class RenderService {
 
-    private static final int MAX_FRAGMOVIE_CLIPS = 20;
+    private static final int MAX_FRAGMOVIE_CLIPS = 10;
 
     private final RenderJobRepository jobs;
     private final HighlightRepository highlights;

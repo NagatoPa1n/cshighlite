@@ -116,10 +116,10 @@ export interface RenderOptions {
   hideHud: boolean;
   /** Whose voice chat is heard: the recorded player's team, everyone, or nobody. */
   voice: "team" | "all" | "off";
-  /** Voice chat subtitles with player names: off, as spoken, or translated to English / Russian. */
-  subtitles?: "off" | "original" | "en" | "ru";
+  /** Voice chat subtitles with player names: off, as spoken, or translated to English / Russian / Uzbek. */
+  subtitles?: "off" | "original" | "en" | "ru" | "uz";
   music?: string;
-  /** Highlite Reel look preset: "cinematic" | "hype" | "clean" | "custom" (settings changed by hand). */
+  /** Look preset: "cinematic" | "hype" | "clean" | "noir" | "frost" | "sunset" | "rush" | "custom" (changed by hand). */
   style?: string;
   /** Between plays: "cut" | "flash" | "fade" | "whip" | "zoom" | "slide". */
   transition?: string;
@@ -138,4 +138,8 @@ export interface RenderOptions {
   intro?: boolean;
   /** Player, play and map shown over the start of each play. */
   nameTags?: boolean;
+  /** White flash and a short camera shake on every kill. */
+  hitFx?: boolean;
+  /** "1 KILL", "2 DOUBLE", ... "5 ACE" badge after each kill. */
+  killCounter?: boolean;
 }

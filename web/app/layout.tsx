@@ -20,10 +20,19 @@ export async function generateMetadata(): Promise<Metadata> {
   return META[await currentLocale()];
 }
 
+/** iPhone/iPad get the Liquid Glass look, Android phones the One UI look; everything else the plain one. */
+async function currentOs(): Promise<"ios" | "android" | "other"> {
+  const ua = (await headers()).get("user-agent") ?? "";
+  if (/iPhone|iPad|iPod/i.test(ua)) return "ios";
+  if (/Android/i.test(ua)) return "android";
+  return "other";
+}
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await currentLocale();
+  const os = await currentOs();
   return (
-    <html lang={locale}>
+    <html lang={locale} data-os={os}>
       <body>
         <I18nProvider initial={locale}>{children}</I18nProvider>
       </body>

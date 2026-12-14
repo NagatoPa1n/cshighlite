@@ -43,6 +43,39 @@ export function barsFilter(bar) {
   return `drawbox=x=0:y=0:w=iw:h=${bar}:color=black:t=fill,drawbox=x=0:y=ih-${bar}:w=iw:h=${bar}:color=black:t=fill`;
 }
 
+/* ---------- hit flash and kill counter ---------- */
+
+const HIT_FLASH = { seconds: 0.12, brightness: 0.32 }; // white flash on the shot, fading out
+const HIT_SHAKE = { seconds: 0.35, zoom: 0.96 }; // camera shake after the shot, settling down
+
+/**
+ * Hit flash + camera shake at each kill (seconds into the prepared video). The picture is always
+ * cropped to 96% and scaled back (too little to notice), which leaves room to shake it.
+ */
+export function hitFxFilter(times, [w, h]) {
+  const at = [...new Set(times.filter((t) => Number.isFinite(t) && t >= 0).map((t) => Number(t.toFixed(3))))];
+  if (at.length === 0) return "";
+  // 1 at the kill, falling to 0 after `d` seconds; overlapping kills add up (capped at 1).
+  const env = (d) => `min(1,${at.map((t) => `between(t,${t},${(t + d).toFixed(3)})*(1-(t-${t})/${d})`).join("+")})`;
+  const shake = env(HIT_SHAKE.seconds);
+  const half = HIT_SHAKE.zoom / 2;
+  return [
+    `crop=w=trunc(iw*${half})*2:h=trunc(ih*${half})*2:x='(iw-ow)/2*(1+${shake}*sin(t*97))':y='(ih-oh)/2*(1+${shake}*cos(t*83))'`,
+    `scale=${w}:${h}`,
+    "setsar=1",
+    `eq=brightness='${HIT_FLASH.brightness}*${env(HIT_FLASH.seconds)}':eval=frame`,
+  ].join(",");
+}
+
+/** How long the kill counter badge stays on screen after a kill, and its fades (seconds). */
+export const KILL_COUNT = { show: 1.1, fadeIn: 0.06, fadeOut: 0.25 };
+
+/** Kill counter badge for the n-th kill of a play: "2 DOUBLE", ..., "5 ACE". Transparent PNG. */
+export function killCountPicture(n, png, size) {
+  if (fs.existsSync(png)) return png;
+  return screenshot("killcount.html", { n }, png, size, { transparent: true });
+}
+
 /* ---------- speed: slow motion and speed ramps ---------- */
 
 // Plain slow motion: each picked kill from 0.8 s before to 0.4 s after plays at half speed.
@@ -123,13 +156,13 @@ export function atempo(speed) {
 }
 
 /**
- * Which kills to slow down: "last" (default), "all" or "off".
+ * Which kills to slow down: "off" (default), "last" or "all".
  * Older jobs only have slowMotionLastKill (true/false).
  */
 export function slowMotionMode(options) {
   const mode = options?.slowMotion;
   if (mode === "all" || mode === "last" || mode === "off") return mode;
-  return options?.slowMotionLastKill === false ? "off" : "last";
+  return options?.slowMotionLastKill === true ? "last" : "off";
 }
 
 /* ---------- recording frame rate: smooth slow motion and motion blur ---------- */

@@ -4,7 +4,7 @@
 // burned into the video as an .ass subtitle file.
 //
 // options.subtitles: "off" (default) | "original" | "en" (translated to English by Whisper)
-//                    | "ru" (translated to Russian: needs ANTHROPIC_API_KEY, else the original is kept)
+//                    | "ru" / "uz" (translated to Russian / Uzbek by Claude, or by free Google Translate without a key)
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -17,7 +17,9 @@ import { demoVoice, voiceInRecording } from "./voice.js";
 import { fixCallouts } from "./callouts.js";
 
 const run = promisify(execFile);
-const MODES = ["original", "en", "ru"];
+const MODES = ["original", "en", "ru", "uz"];
+// Modes translated after Whisper (Whisper itself only translates into English): code -> name for Claude.
+const TRANSLATED = { ru: "Russian", uz: "Uzbek (Latin script)" };
 const T_COLOR = "#E8B04B";
 const CT_COLOR = "#5AA9FF";
 
@@ -112,8 +114,8 @@ export async function makeSubtitles({ rec, segment, options, pieces, size, bar, 
     return null;
   }
 
-  if (mode === "ru" && language !== "ru") {
-    const texts = await translateLines(lines.map((l) => l.text), "Russian");
+  if (TRANSLATED[mode] && language !== mode) {
+    const texts = await translateLines(lines.map((l) => l.text), TRANSLATED[mode], mode, language);
     if (texts) lines = lines.map((l, i) => ({ ...l, text: texts[i] || l.text }));
   }
   // Callouts written the way players know them ("кон" -> "КОН"), in Russian subtitles only: English

@@ -34,6 +34,9 @@ export default function FragmoviePage() {
   }
 
   const inTimeline = new Set(timeline.map((h) => h.id));
+  // Show only your 10 best highlights (plus any already in the timeline), like the design.
+  const best = library?.slice(0, FRAGMOVIE_MAX) ?? null;
+  const shownLibrary = best && [...best, ...timeline.filter((h) => !best.some((b) => b.id === h.id))];
   const total = timeline.reduce((sum, h) => sum + h.seconds, 0);
 
   function add(h: Highlight) {
@@ -107,7 +110,7 @@ export default function FragmoviePage() {
             </p>
           )}
           <div className="hl-list">
-            {library?.map((h) => {
+            {shownLibrary?.map((h) => {
               const added = inTimeline.has(h.id);
               return (
                 <HighlightCard
@@ -148,7 +151,7 @@ export default function FragmoviePage() {
             {timeline.length === 0 ? (
               <p className="muted">{t.reel.empty}</p>
             ) : (
-              <ol className="timeline">
+              <ol className="timeline strip">
                 <li className="timeline-cap" aria-hidden="true">{t.reel.intro}</li>
                 {timeline.map((h, i) => (
                   <li
@@ -180,11 +183,16 @@ export default function FragmoviePage() {
               </div>
             )}
           </div>
+
+          <div className="panel effects-card">
+            <h2>{t.opts.effects}</h2>
+            <RenderOptionsForm value={options} onChange={setOptions} fragmovie section="effects" />
+          </div>
         </section>
 
-        <aside className="panel" aria-label={t.reel.style}>
-          <h2>{t.reel.style}</h2>
-          <RenderOptionsForm value={options} onChange={setOptions} fragmovie />
+        <aside className="panel" aria-label={t.reel.settings}>
+          <h2>{t.reel.settings}</h2>
+          <RenderOptionsForm value={options} onChange={setOptions} fragmovie section="settings" />
           <p className="panel-note">{t.reel.endNote}</p>
         </aside>
       </div>

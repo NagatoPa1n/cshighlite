@@ -65,8 +65,9 @@ The player picks Off, Original, English or Русский on the render form.
    `tools/whisper`, so `tools/whisper/whisper-cli.exe` exists.
 2. Download the model `ggml-large-v3-turbo.bin` (about 1.6 GB, multilingual) from
    https://huggingface.co/ggerganov/whisper.cpp/tree/main into `tools/whisper`.
-3. Optional, for Russian: put an Anthropic API key in `.env` as `ANTHROPIC_API_KEY` (lines are translated
-   with Claude; a clip costs a fraction of a cent). English needs no key: Whisper translates by itself.
+3. Russian lines are translated for free with Google Translate (no key). Optional: put an Anthropic API key
+   in `.env` as `ANTHROPIC_API_KEY` to translate with Claude instead, which knows gaming slang better
+   (a clip costs a fraction of a cent; if it fails, the free one is used). English: Whisper translates by itself.
 4. The demo parser built for Windows, `tools/parser/cshl-parser.exe`: `update-2d-replay.bat` builds it
    (with Docker). It takes each player's own voice out of the demo (`cshl-parser -voice match.dem -out dir`),
    once per demo, kept in `work/voice/`.

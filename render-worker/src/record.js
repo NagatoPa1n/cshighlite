@@ -10,6 +10,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // The highlight detector keeps 3 s after the last kill and 1 s after the others (HighlightDetector).
 const POST_ROLL_SECONDS = 3;
 const AFTER_KILL_SECONDS = 1;
+// CS2's observer modes: 0 none, 1 fixed, 2 in-eye (first person), 3 chase, 4 roaming, 5 directed.
+const SPEC_MODE_IN_EYE = 2;
 
 /** HLAE settings, sent once after CS2 starts. HLAE runs its own copy of FFmpeg (tools/hlae/ffmpeg). */
 export async function setupRecording(cs2, fps = config.fps) {
@@ -88,16 +90,33 @@ export async function recordSegment(cs2, segment, outDir, options, tickRate = 64
   await cs2.run(`mirv_cmd addAtTick ${end} mirv_streams record end`);
   await cs2.run(`mirv_cmd addAtTick ${end} demo_pause`);
   await cs2.run(`mirv_cmd addAtTick ${end} echo CSHL_SEGMENT_DONE`);
+  // CS2 only really switches the camera once the demo plays: a switch made while paused after a jump
+  // can show the previous player for the first second. Switch again just before recording starts.
+  // (mirv_cmd can't pass quotes, so this needs a name without spaces; the switches below still run.)
+  const pov = segment.pov || segment.playerName;
+  if (!pov) throw new Error(`No player name for Steam ID ${segment.steamId}; can't pick the POV`);
+  const name = pov.replace(/[";]/g, "");
+  const settle = Math.round(tickRate / 4);
+  if (/^\S+$/.test(name)) {
+    await cs2.run(`mirv_cmd addAtTick ${start - settle} spec_player ${name}`);
+    await cs2.run(`mirv_cmd addAtTick ${start - settle} spec_mode ${SPEC_MODE_IN_EYE}`);
+  }
 
-  // Jump half a second early so the camera has settled when recording starts.
-  await cs2.run(`demo_gototick ${Math.max(0, start - Math.round(tickRate / 2))} 0 1`);
+  // Jump a second early so the camera has settled when recording starts.
+  await cs2.run(`demo_gototick ${Math.max(0, start - tickRate)} 0 1`);
   await sleep(2000);
   // CS2 demos pick the POV with spec_player <name|slot> (there is no lock-by-account-id command).
   // Quotes and semicolons would break the console command, so they're removed.
   // segment.pov: someone else to follow (an enemy camera shot); otherwise the highlight's player.
-  const pov = segment.pov || segment.playerName;
-  if (!pov) throw new Error(`No player name for Steam ID ${segment.steamId}; can't pick the POV`);
-  await cs2.run(`spec_player "${pov.replace(/[";]/g, "")}"`);
+  // The demo's auto-director would switch to whoever it finds interesting: keep it off.
+  await cs2.run("spec_autodirector 0");
+  // First person (in-eye). After a jump CS2 keeps the camera mode it had, and when the player of the
+  // previous shot died it was left in the death / chase camera, so replays showed a third-person view.
+  const follow = async () => {
+    await cs2.run(`spec_player "${name}"`);
+    await cs2.run(`spec_mode ${SPEC_MODE_IN_EYE}`);
+  };
+  await follow();
   await applyVoice(cs2, segment, options);
   await sleep(500);
 
@@ -105,18 +124,21 @@ export async function recordSegment(cs2, segment, outDir, options, tickRate = 64
   const slower = Math.max(1, (cs2.recordFps ?? config.fps) / 120);
   const done = cs2.waitForOutput(/CSHL_SEGMENT_DONE/, Math.max(120, seconds * 8 * slower) * 1000);
   await cs2.run("demo_resume");
+  // Once more now that the demo plays (recording starts a second of play later).
+  await follow();
   await done;
 
   const video = await waitForFile(outDir, ".mp4");
   const audio = findFile(outDir, ".wav");
   log(`segment recorded: ${video}`);
   // Seconds into this recording at which the player's kills happen (the tick offset cancels out).
-  const killTimes = (segment.killTicks ?? [])
-    .filter((t) => t >= segment.startTick && t <= segment.endTick)
-    .map((t) => (t - segment.startTick) / tickRate);
+  // killTicks: the same kills as demo ticks (the kill counter counts each kill once, even when a
+  // killcam shows it again).
+  const killTicks = (segment.killTicks ?? []).filter((t) => t >= segment.startTick && t <= segment.endTick);
+  const killTimes = killTicks.map((t) => (t - segment.startTick) / tickRate);
   // Which demo ticks this recording shows (for voice chat subtitles).
   const timeline = [{ at: 0, startTick: segment.startTick, endTick: segment.endTick, tickRate, speed: 1 }];
-  return { video, audio, seconds, killTimes, timeline };
+  return { video, audio, seconds, killTimes, killTicks, timeline };
 }
 
 /**
@@ -135,8 +157,12 @@ export async function recordHighlight(cs2, segment, outDir, options, tickRate = 
     const takes = [];
     for (const [i, shot] of shots.entries()) {
       const take = await recordSegment(cs2, { ...segment, ...shot }, path.join(outDir, `shot-${i + 1}`), options, tickRate);
-      // Shots through an enemy's eyes play a little faster.
-      if (shot.pov !== segment.playerName) take.speed = ENEMY_POV_SPEED;
+      // Shots through an enemy's eyes play a little faster. Replays after the player's POV keep that
+      // speed all the way (no slow motion on them: the player's own kills already had it).
+      if (shot.pov !== segment.playerName) {
+        take.speed = ENEMY_POV_SPEED;
+        if (camera === "replays") take.replay = true;
+      }
       takes.push(take);
     }
     return joinTakes(takes, outDir);

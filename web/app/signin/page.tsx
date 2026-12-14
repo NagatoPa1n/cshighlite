@@ -14,6 +14,7 @@ function SignInCard() {
 
   return (
     <div className="signin-card">
+      <div className="signin-lang"><LanguageSwitcher /></div>
       <div className="signin-top">
         <Link href="/" aria-label={t.common.home}><LogoMark size={52} /></Link>
         <h1>{t.signin.title}</h1>
@@ -24,13 +25,17 @@ function SignInCard() {
       )}
       <a href={signInUrl} className="btn btn-lg btn-faceit btn-block">{t.signin.continue}</a>
       <ul className="signin-list">
-        {t.signin.list.map((item) => <li key={item}>{item}</li>)}
+        {t.signin.list.map((item) => (
+          <li key={item}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#32d583" strokeWidth="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+            {item}
+          </li>
+        ))}
       </ul>
       <p className="signin-legal">
         {t.signin.legal}{" "}
         <a href="https://nagatopa1n.github.io/cshighlite/privacy.html">{t.common.privacy}</a>.
       </p>
-      <div className="signin-lang"><LanguageSwitcher /></div>
     </div>
   );
 }

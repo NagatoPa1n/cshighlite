@@ -3,7 +3,7 @@ import type { Highlight } from "./types";
 // The fragmovie being built is kept in this browser until it's rendered,
 // so highlights can be collected from several match pages.
 const KEY = "cshighlite.fragmovie";
-export const FRAGMOVIE_MAX = 20;
+export const FRAGMOVIE_MAX = 10;
 
 export function loadFragmovie(): Highlight[] {
   try {

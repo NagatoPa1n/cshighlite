@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CSHighlite kill counter</title>
+<!--
+  Kill counter shown for a moment after each kill: the kill's number in the round and its word
+  (KILL, DOUBLE, TRIPLE, QUAD, ACE). Drawn on a transparent background by headless Edge/Chrome and laid over the video.
+  Preview: killcount.html#{"n":3}
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: transparent; }
+  body { font-family: "Barlow Condensed", "Arial Narrow", Arial, sans-serif; }
+  .frame { position: relative; overflow: hidden; }
+  .wide { width: 1920px; height: 1080px; }
+  .tall { width: 1080px; height: 1920px; }
+  .badge { position: absolute; display: flex; align-items: center; filter: drop-shadow(0 8px 22px rgba(0,0,0,.6)); }
+  .num { background: #ff5a00; color: #0b0b0b; font-weight: 800; line-height: 1; display: flex; align-items: center; justify-content: center; }
+  .word { background: rgba(11,11,11,.86); color: #fff; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+          border-left: 6px solid #ff5a00; line-height: 1; }
+  .ace .num, .ace .word { background: #ff5a00; color: #0b0b0b; }
+  .ace .word { border-left-color: #0b0b0b; }
+  .wide .badge { right: 72px; top: 300px; } .wide .num { font-size: 112px; width: 120px; height: 128px; }
+  .wide .word { font-size: 64px; padding: 32px 30px; }
+  .tall .badge { right: 54px; top: 520px; } .tall .num { font-size: 120px; width: 128px; height: 136px; }
+  .tall .word { font-size: 68px; padding: 34px 30px; }
+</style>
+</head>
+<body>
+<div id="frame" class="frame wide">
+  <div class="badge" id="badge"><div class="num" id="num"></div><div class="word" id="word"></div></div>
+</div>
+<script>
+  let d = {};
+  try { d = JSON.parse(decodeURIComponent(location.hash.slice(1))) || {}; } catch (e) {}
+  const vertical = window.innerHeight > window.innerWidth;
+  document.getElementById("frame").className = "frame " + (vertical ? "tall" : "wide");
+  const n = Math.max(1, Number(d.n) || 1);
+  const words = ["KILL", "DOUBLE", "TRIPLE", "QUAD", "ACE"];
+  document.getElementById("num").textContent = String(n);
+  document.getElementById("word").textContent = words[n - 1] || "KILLS";
+  if (n === 5) document.getElementById("badge").classList.add("ace");
+</script>
+</body>
+</html>

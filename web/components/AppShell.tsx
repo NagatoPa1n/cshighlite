@@ -45,6 +45,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+
+  // Close the account sheet when the page changes.
+  useEffect(() => setAccountOpen(false), [pathname]);
 
   useEffect(() => {
     api.me().then(setMe).catch((e) => {
@@ -85,6 +89,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const isActive = (href: string) =>
     pathname.startsWith(href) || (href === "/clips" && pathname.startsWith("/renders"));
 
+  const avatar = me.avatarUrl ? (
+    <img className="avatar" src={me.avatarUrl} alt="" />
+  ) : (
+    <span className="avatar avatar-fallback">{me.nickname.charAt(0).toUpperCase()}</span>
+  );
+
   return (
     <MeContext.Provider value={{ me, setMe }}>
       <div className="app">
@@ -114,13 +124,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </span>
             <div className="user">
               <LanguageSwitcher />
-              {me.avatarUrl ? (
-                <img className="avatar" src={me.avatarUrl} alt="" />
-              ) : (
-                <span className="avatar avatar-fallback">{me.nickname.charAt(0).toUpperCase()}</span>
-              )}
-              <span className="user-name">{me.nickname}</span>
-              {me.plan === "PRO" && <span className="plan">PRO</span>}
+              <span className="user-chip">
+                {avatar}
+                <span className="user-name">{me.nickname}</span>
+                {me.plan === "PRO" && <span className="plan">PRO</span>}
+              </span>
               <button className="btn btn-ghost btn-sm" onClick={signOut} disabled={signingOut}>
                 {t.shell.signOut}
               </button>
@@ -128,6 +136,60 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </header>
           <main className="page">{children}</main>
         </div>
+
+        {/* Phones: floating bottom tab bar (Liquid Glass on iPhone, One UI on Android). */}
+        <nav className="tabbar" aria-label={t.common.main}>
+          {NAV.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={isActive(item.href) ? "tab active" : "tab"}
+              aria-current={isActive(item.href) ? "page" : undefined}
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" strokeWidth="2" aria-hidden="true">
+                {item.icon}
+              </svg>
+              {item.key === "reel" ? t.nav.reelShort : t.nav[item.key]}
+            </Link>
+          ))}
+          <button
+            type="button"
+            className={accountOpen ? "tab active" : "tab"}
+            aria-expanded={accountOpen}
+            aria-controls="account-sheet"
+            onClick={() => setAccountOpen((v) => !v)}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" strokeWidth="2" aria-hidden="true">
+              <circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0116 0" />
+            </svg>
+            {t.nav.account}
+          </button>
+        </nav>
+
+        {accountOpen && (
+          <div className="sheet-backdrop" onClick={() => setAccountOpen(false)}>
+            <div id="account-sheet" className="sheet" role="dialog" aria-label={t.nav.account} onClick={(e) => e.stopPropagation()}>
+              <div className="sheet-user">
+                {avatar}
+                <span className="sheet-user-text">
+                  <b>{me.nickname}</b>
+                  <span className="muted small">
+                    {me.autoImport ? t.shell.autoImportOn : t.shell.autoImportOff}
+                    {me.lastSyncedAt ? t.shell.synced(timeAgo(me.lastSyncedAt, t)) : t.shell.notSynced}
+                  </span>
+                </span>
+                {me.plan === "PRO" && <span className="plan">PRO</span>}
+              </div>
+              <div className="sheet-row">
+                <span className="field-label">{t.common.language}</span>
+                <LanguageSwitcher />
+              </div>
+              <button className="btn btn-ghost btn-block" onClick={signOut} disabled={signingOut}>
+                {t.shell.signOut}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </MeContext.Provider>
   );
