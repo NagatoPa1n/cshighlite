@@ -128,6 +128,7 @@ export default function ClipActions({ render, compact = false }: { render: Rende
                    className="share-telegram" onClick={() => share("telegram")} />
       <ShareOption icon={<InstagramIcon />} label="Instagram" busy={busy === "instagram"} disabled={busy !== null}
                    className="share-instagram" onClick={() => share("instagram")} />
+      <ShareOption icon={<TikTokIcon />} label={`TikTok · ${t.common.soon}`} disabled className="share-soon" onClick={() => {}} />
       <ShareOption icon={copied ? <CheckIcon /> : <LinkIcon />} label={copied ? t.share.copied : t.share.copy}
                    disabled={busy !== null} onClick={copyLink} />
       {canNativeShare && (
@@ -222,6 +223,14 @@ function TelegramIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M21.4 4.2 2.9 11.3c-1.3.5-1.2 1.2-.2 1.5l4.7 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.7c.3-1.3-.5-1.9-1.4-1.5ZM9.1 14l9.2-5.8c.4-.3.8-.1.5.2l-7.8 7.1-.3 3.3L9.1 14Z" />
+    </svg>
+  );
+}
+
+function TikTokIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M16.6 3c.4 2.2 1.7 3.6 3.9 3.8v3.1c-1.4.1-2.7-.3-3.9-1.1v6.4c0 3.6-3 5.8-6 5.8-3.3 0-5.6-2.6-5.6-5.6 0-3.4 3-6 6.6-5.5v3.2c-1.7-.4-3.4.7-3.4 2.4 0 1.4 1.1 2.4 2.4 2.4 1.5 0 2.6-1 2.6-2.9V3h3.4Z" />
     </svg>
   );
 }

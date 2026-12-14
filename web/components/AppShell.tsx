@@ -57,6 +57,32 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     });
   }, [router]);
 
+  const [rescanning, setRescanning] = useState(false);
+  const [sheetNote, setSheetNote] = useState<string | null>(null);
+
+  async function toggleAutoImport(autoImport: boolean) {
+    try {
+      setMe(await api.updateMe({ autoImport }));
+    } catch (e) {
+      setSheetNote((e as Error).message);
+    }
+  }
+
+  // Re-scan lives in the account menu; the Matches page listens for the event and reloads its list.
+  async function rescan() {
+    if (!window.confirm(t.matches.rescanConfirm)) return;
+    setRescanning(true);
+    try {
+      const { queued } = await api.reparse();
+      setSheetNote(queued ? t.matches.rescanQueued(queued) : t.matches.noDemos);
+      window.dispatchEvent(new Event("cshighlite:rescan"));
+    } catch (e) {
+      setSheetNote((e as Error).message);
+    } finally {
+      setRescanning(false);
+    }
+  }
+
   async function signOut() {
     setSigningOut(true);
     try {
@@ -124,13 +150,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </span>
             <div className="user">
               <LanguageSwitcher />
-              <span className="user-chip">
+              <button type="button" className="bell" disabled title={`${t.shell.notifications} · ${t.common.soon}`} aria-label={`${t.shell.notifications} · ${t.common.soon}`}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 003.4 0" />
+                </svg>
+              </button>
+              <button type="button" className="user-chip" aria-expanded={accountOpen} aria-controls="account-sheet"
+                      onClick={() => setAccountOpen((v) => !v)}>
                 {avatar}
                 <span className="user-name">{me.nickname}</span>
                 {me.plan === "PRO" && <span className="plan">PRO</span>}
-              </span>
-              <button className="btn btn-ghost btn-sm" onClick={signOut} disabled={signingOut}>
-                {t.shell.signOut}
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
               </button>
             </div>
           </header>
@@ -180,6 +210,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 </span>
                 {me.plan === "PRO" && <span className="plan">PRO</span>}
               </div>
+              <label className="toggle switch sheet-switch" title={t.matches.autoImportTitle}>
+                <input type="checkbox" role="switch" checked={me.autoImport} onChange={(e) => toggleAutoImport(e.target.checked)} />
+                <span>{t.matches.autoImport} <small>{t.matches.autoImportTitle}</small></span>
+              </label>
+              <button className="btn btn-ghost btn-block" onClick={rescan} disabled={rescanning} title={t.matches.rescanTitle}>
+                {rescanning ? t.matches.rescanning : t.matches.rescan}
+              </button>
+              {sheetNote && <p className="muted small sheet-note">{sheetNote}</p>}
               <div className="sheet-row">
                 <span className="field-label">{t.common.language}</span>
                 <LanguageSwitcher />

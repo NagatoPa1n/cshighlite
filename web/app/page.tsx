@@ -15,17 +15,27 @@ export default function Home() {
     api.me().then(() => setSignedIn(true)).catch(() => setSignedIn(false));
   }, []);
 
+  const userIcon = (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0116 0" />
+    </svg>
+  );
   const cta = signedIn ? (
     <Link href="/matches" className="btn btn-lg">{t.common.goToMyMatches}</Link>
   ) : (
-    <a href={signInUrl} className="btn btn-lg btn-faceit">{t.common.signInFaceit}</a>
+    <a href={signInUrl} className="btn btn-lg btn-faceit">{userIcon}{t.common.signInFaceit}</a>
   );
 
+  const check = (color: string) => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.4" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+  );
   const icons = [
     <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M10 9l5 3-5 3z" /></>,
-    <><path d="M12 3l2.6 5.6L20 9.5l-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.4-.9z" /></>,
     <><rect x="2" y="4" width="20" height="16" rx="2" /><path d="M2 9h20M7 4v5M12 4v5M17 4v5" /></>,
-    <><circle cx="12" cy="12" r="9" /><path d="M8 12l3 3 5-6" /></>,
+    <><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" /></>,
+    <><path d="M5 6h14v9H9l-4 4z" /><path d="M8 10h8" /></>,
+    <><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 10.7l6.8-4M8.6 13.3l6.8 4" /></>,
+    <><path d="M20 12a8 8 0 01-14 5M4 12a8 8 0 0114-5M18 3v4h-4M6 21v-4h4" /></>,
   ];
 
   return (
@@ -37,6 +47,7 @@ export default function Home() {
             <nav className="landing-nav" aria-label={t.common.main}>
               <a href="#how">{t.landing.how}</a>
               <a href="#features">{t.landing.features}</a>
+              <a href="#pricing">{t.landing.pricing}</a>
             </nav>
             <div className="landing-head-right">
               <LanguageSwitcher />
@@ -56,19 +67,19 @@ export default function Home() {
                 </svg>
                 {t.landing.pill}
               </span>
-              <h1>
-                {t.landing.title1}<br />
-                <span className="accent">{t.landing.title2}</span>
-              </h1>
+              <h1>{t.landing.title}</h1>
               <p className="lead">{t.landing.lead}</p>
               <div className="hero-actions">
                 {cta}
-                <a href="#how" className="btn btn-lg btn-ghost">{t.landing.how}</a>
+                <a href="#example" className="btn btn-lg btn-ghost">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M7 5l12 7-12 7z" /></svg>
+                  {t.landing.seeExample}
+                </a>
               </div>
               <p className="hero-note">{t.landing.note}</p>
             </div>
 
-            <div className="hero-visual" aria-label={t.landing.example}>
+            <div className="hero-visual" id="example" aria-label={t.landing.example}>
               <span className="hero-glow" aria-hidden="true" />
               <div className="hero-card">
                 <div className="hero-card-pic">
@@ -107,19 +118,21 @@ export default function Home() {
       <div className="landing-wrap">
         <section id="how" className="landing-section">
           <h2>{t.landing.how}</h2>
+          <p className="section-sub">{t.landing.howSub}</p>
           <div className="steps">
-            {t.landing.steps.map((s, i) => (
+            {t.landing.steps.map((st, i) => (
               <div key={i} className="step">
                 <span className="step-n">{i + 1}</span>
-                <h3>{s.title}</h3>
-                <p>{s.text}</p>
+                <h3>{st.title}</h3>
+                <p>{st.text}</p>
               </div>
             ))}
           </div>
         </section>
 
         <section id="features" className="landing-section">
-          <h2>{t.landing.sharing}</h2>
+          <h2>{t.landing.featuresTitle}</h2>
+          <p className="section-sub">{t.landing.featuresSub}</p>
           <div className="features">
             {t.landing.featureList.map((f, i) => (
               <div key={f.title} className="feature">
@@ -133,23 +146,40 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="landing-section" aria-label={t.landing.weFind}>
-          <div className="tags-showcase">
-            {["ACE", "4K", "1v3", "NOSCOPE", "ENTRY 2K", "WALLBANG", "SMOKE"].map((t) => (
-              <span key={t} className={t === "ACE" ? "tag tag-ace" : "tag"}>{t}</span>
-            ))}
+        <section id="pricing" className="landing-section">
+          <h2>{t.landing.pricing}</h2>
+          <p className="section-sub">{t.landing.pricingSub}</p>
+          <div className="plans">
+            <div className="plan-card">
+              <h3>{t.landing.free}</h3>
+              <p className="muted">{t.landing.freeSub}</p>
+              <ul>
+                {t.landing.freeList.map((x) => <li key={x}>{check("#32d583")}{x}</li>)}
+              </ul>
+              {signedIn ? (
+                <Link href="/matches" className="btn btn-ghost btn-block">{t.common.goToMyMatches}</Link>
+              ) : (
+                <a href={signInUrl} className="btn btn-ghost btn-block">{t.landing.startFree}</a>
+              )}
+            </div>
+            <div className="plan-card pro">
+              <div className="plan-top">
+                <h3>{t.landing.pro}</h3>
+                <span className="tag tag-ace">{t.landing.comingSoon}</span>
+              </div>
+              <p className="muted">{t.landing.proSub}</p>
+              <ul>
+                {t.landing.proList.map((x) => <li key={x}>{check("#ff5a00")}{x}</li>)}
+              </ul>
+              <button type="button" className="btn btn-block" disabled>{t.landing.comingSoon}</button>
+            </div>
           </div>
-        </section>
-
-        <section className="landing-cta">
-          <h2>{t.landing.ctaTitle}</h2>
-          {cta}
         </section>
 
         <footer className="landing-foot">
           <Logo />
           <span>{t.landing.footer}</span>
-          <a href="https://nagatopa1n.github.io/cshighlite/privacy.html">{t.common.privacy}</a>
+          <span className="foot-links"><a href="https://nagatopa1n.github.io/cshighlite/privacy.html">{t.common.privacy}</a></span>
         </footer>
       </div>
     </div>

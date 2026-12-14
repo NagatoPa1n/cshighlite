@@ -24,8 +24,8 @@ export const REEL_STYLES = {
   noir: { grade: "bw", letterbox: true, speedRamp: false, motionBlur: true, beatSync: true, intro: true, nameTags: false, transition: "fade", slowMotion: "off", hitFx: false, killCounter: false },
   // Cold and sharp, made for AWP shots.
   frost: { grade: "cold", letterbox: true, speedRamp: false, motionBlur: true, beatSync: true, intro: true, nameTags: true, transition: "zoom", slowMotion: "off", hitFx: false, killCounter: false },
-  // Warm and relaxed, with the chill track.
-  sunset: { grade: "warm", letterbox: false, speedRamp: false, motionBlur: false, beatSync: true, intro: true, nameTags: true, transition: "slide", slowMotion: "off", hitFx: false, killCounter: false, music: "track-3" },
+  // Warm and relaxed.
+  sunset: { grade: "warm", letterbox: false, speedRamp: false, motionBlur: false, beatSync: true, intro: true, nameTags: true, transition: "slide", slowMotion: "off", hitFx: false, killCounter: false },
   // Short and loud for TikTok: straight in, hard cuts, every kill hits.
   rush: { grade: "punchy", letterbox: false, speedRamp: false, motionBlur: false, beatSync: true, intro: false, nameTags: false, transition: "cut", slowMotion: "off", hitFx: true, killCounter: true },
 } satisfies Record<string, Partial<RenderOptions>>;
@@ -57,7 +57,7 @@ export const DEFAULT_CLIP_STYLE_OPTIONS: RenderOptions = {
 
 export const DEFAULT_FRAGMOVIE_OPTIONS: RenderOptions = {
   ...DEFAULT_CLIP_OPTIONS,
-  music: "track-1",
+  music: "none",
   style: "hype",
   ...REEL_STYLES.hype,
 };
@@ -141,10 +141,12 @@ export default function RenderOptionsForm({ value, onChange, fragmovie, section 
           {fragmovie ? o.nameTags : o.nameTag} <small>{fragmovie ? o.nameTagsHint : o.nameTagHint}</small>
         </span>
       </label>
-      <label className="toggle switch">
-        <input type="checkbox" role="switch" checked={value.killfeed} onChange={(e) => set({ killfeed: e.target.checked })} />
-        <span>{o.killfeed}</span>
-      </label>
+      {fragmovie && (
+        <label className="toggle switch">
+          <input type="checkbox" role="switch" checked={value.killfeed} onChange={(e) => set({ killfeed: e.target.checked })} />
+          <span>{o.killfeed}</span>
+        </label>
+      )}
       <label className="toggle switch">
         <input type="checkbox" role="switch" checked={value.hideHud} onChange={(e) => set({ hideHud: e.target.checked })} />
         <span>{o.hideHud}</span>
@@ -158,147 +160,192 @@ export default function RenderOptionsForm({ value, onChange, fragmovie, section 
 
   const currentStyle = value.style ?? (fragmovie ? "hype" : "clean");
 
+  const format = (
+    <div className="field" key="format">
+      <span className="field-label">{o.format}</span>
+      <div className="segmented">
+        <button type="button" className={value.format === "16:9" ? "on" : ""} onClick={() => set({ format: "16:9" })}>
+          16:9
+        </button>
+        <button type="button" className={value.format === "9:16" ? "on" : ""} onClick={() => set({ format: "9:16" })}>
+          {o.tiktok}
+        </button>
+      </div>
+    </div>
+  );
+
+  const camera = (
+    <div className="field" key="camera">
+      <span className="field-label">{o.camera}</span>
+      <div className="segmented grid-2">
+        {(["pov", "enemy", "killcam", "replays"] as const).map((v) => (
+          <button key={v} type="button" className={value.camera === v ? "on" : ""} onClick={() => set({ camera: v })}>
+            {o.camerasShort[v]}
+          </button>
+        ))}
+      </div>
+      <span className="field-hint">
+        {value.camera === "pov" ? o.povHint : value.camera === "enemy" ? o.enemyHint : value.camera === "killcam" ? o.killcamHint : o.replaysHint}
+      </span>
+      {value.camera !== "pov" && <span className="field-hint">{o.oldMatchHint}</span>}
+    </div>
+  );
+
+  const quality = (
+    <div className="field" key="quality">
+      <span className="field-label">{o.quality}</span>
+      <div className="segmented">
+        {(["hd", "fhd", "2k"] as const).map((v) => (
+          <button key={v} type="button" className={value.quality === v ? "on" : ""} onClick={() => set({ quality: v })} title={o.qualities[v]}>
+            {o.qualitiesShort[v]}
+          </button>
+        ))}
+      </div>
+      {value.quality === "2k" && <span className="field-hint">{o.bigger}</span>}
+    </div>
+  );
+
+  const fps = (
+    <div className="field" key="fps">
+      <span className="field-label">{o.frameRate}</span>
+      <div className="segmented">
+        {([60, 90, 120] as const).map((v) => (
+          <button key={v} type="button" className={value.fps === v ? "on" : ""} onClick={() => set({ fps: v })}>
+            {v} fps
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  const look = (
+    <div className="field" key="look">
+      <span className="field-label">
+        {o.look}
+        {currentStyle === "custom" && <span className="field-label-note"> · {o.styles.custom}</span>}
+      </span>
+      <div className="looks" role="radiogroup" aria-label={o.look}>
+        {Object.keys(REEL_STYLES).map((v) => (
+          <button key={v} type="button" role="radio" aria-checked={currentStyle === v}
+                  className={currentStyle === v ? "look on" : "look"} onClick={() => pickStyle(v)}>
+            <span className="look-swatch" style={{ background: LOOK_SWATCH[v] }} aria-hidden="true" />
+            {o.styles[v]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  const grade = (
+    <div className="field" key="grade">
+      <span className="field-label">{o.grade}</span>
+      <div className="grades" role="radiogroup" aria-label={o.grade}>
+        {(["natural", "punchy", "teal-orange", "warm", "cold", "bw"] as const).map((v) => (
+          <button key={v} type="button" role="radio" aria-checked={(value.grade ?? "natural") === v} title={o.grades[v]}
+                  aria-label={o.grades[v]} className={(value.grade ?? "natural") === v ? "grade on" : "grade"}
+                  style={{ background: GRADE_SWATCH[v] }} onClick={() => setLook({ grade: v })} />
+        ))}
+      </div>
+    </div>
+  );
+
+  const music = (
+    <label className="field" key="music">
+      <span className="field-label">{o.music}</span>
+      <select value={value.music} onChange={(e) => set({ music: e.target.value })}>
+        {["track-1", "track-2", "track-3", "none"].map((v) => <option key={v} value={v}>{o.tracks[v]}</option>)}
+      </select>
+    </label>
+  );
+
+  const transition = (
+    <div className="field" key="transition">
+      <span className="field-label">{o.transition}</span>
+      <div className="segmented grid-3">
+        {(["whip", "flash", "fade", "zoom", "slide", "cut"] as const).map((v) => (
+          <button key={v} type="button" className={value.transition === v ? "on" : ""} onClick={() => setLook({ transition: v })} title={o.transitions[v]}>
+            {o.transitionsShort[v]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  const slow = (
+    <div className="field" key="slow">
+      <span className="field-label">{o.slowMotion}</span>
+      <div className="segmented">
+        {(["off", "last", "all"] as const).map((v) => (
+          <button key={v} type="button" className={value.slowMotion === v ? "on" : ""} onClick={() => set({ slowMotion: v })}>
+            {o.slow[v]}
+          </button>
+        ))}
+      </div>
+      {!fragmovie && <span className="field-hint">{o.slowHint}</span>}
+    </div>
+  );
+
+  const voice = (
+    <div className="field" key="voice">
+      <span className="field-label">{o.voice}</span>
+      <div className="segmented">
+        {(["team", "all", "off"] as const).map((v) => (
+          <button key={v} type="button" className={value.voice === v ? "on" : ""} onClick={() => set(v === "off" ? { voice: v, subtitles: "off" } : { voice: v })}>
+            {o.voices[v]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  const subtitles = (
+    <div className="field" key="subtitles">
+      <span className="field-label">{o.subtitles}</span>
+      <div className="segmented">
+        {(["off", "original", "en", "ru", "uz"] as const).map((v) => (
+          <button key={v} type="button" className={(value.subtitles ?? "off") === v ? "on" : ""} title={o.subs[v]}
+                  disabled={value.voice === "off" && v !== "off"} onClick={() => set({ subtitles: v })}>
+            {v === "off" || v === "original" ? o.subs[v] : v.toUpperCase()}
+          </button>
+        ))}
+      </div>
+      {value.voice === "off" && <span className="field-hint">{o.subsOff}</span>}
+    </div>
+  );
+
+  const killfeed = (
+    <label className="toggle switch" key="killfeed">
+      <input type="checkbox" role="switch" checked={value.killfeed} onChange={(e) => set({ killfeed: e.target.checked })} />
+      <span>{o.killfeed} <small>{o.killfeedHint}</small></span>
+    </label>
+  );
+
+  // Same order as the design; everything else sits under "More options".
+  const main = fragmovie
+    ? [format, camera, quality, fps, look, grade, music, transition, slow, voice, subtitles]
+    : [format, camera, look, quality, fps, voice, subtitles, slow, killfeed];
+  const more = fragmovie ? [] : [grade];
+  const hasMore = more.length > 0 || section === "all";
+
   return (
     <div className="options">
-      <div className="field">
-        <span className="field-label">{o.format}</span>
-        <div className="segmented">
-          <button type="button" className={value.format === "16:9" ? "on" : ""} onClick={() => set({ format: "16:9" })}>
-            16:9
-          </button>
-          <button type="button" className={value.format === "9:16" ? "on" : ""} onClick={() => set({ format: "9:16" })}>
-            {o.tiktok}
-          </button>
+      {main}
+      {hasMore && (
+      <details className="more-options">
+        <summary>
+          {o.more}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </summary>
+        <div className="options">
+          {more}
+          {section === "all" && (
+            <fieldset className="toggles switches">
+              <legend className="field-label">{o.effects}</legend>
+              {effects}
+            </fieldset>
+          )}
         </div>
-      </div>
-
-      <div className="field">
-        <span className="field-label">{o.camera}</span>
-        <div className="segmented grid-2">
-          {(["pov", "enemy", "killcam", "replays"] as const).map((v) => (
-            <button key={v} type="button" className={value.camera === v ? "on" : ""} onClick={() => set({ camera: v })}>
-              {o.cameras[v]}
-            </button>
-          ))}
-        </div>
-        {value.camera === "enemy" && <span className="field-hint">{o.enemyHint}</span>}
-        {value.camera === "killcam" && <span className="field-hint">{o.killcamHint}</span>}
-        {value.camera === "replays" && <span className="field-hint">{o.replaysHint}</span>}
-        {value.camera !== "pov" && <span className="field-hint">{o.oldMatchHint}</span>}
-      </div>
-
-      <div className="field">
-        <span className="field-label">{o.quality}</span>
-        <div className="segmented">
-          {(["hd", "fhd", "2k"] as const).map((v) => (
-            <button key={v} type="button" className={value.quality === v ? "on" : ""} onClick={() => set({ quality: v })}>
-              {o.qualities[v]}
-            </button>
-          ))}
-        </div>
-        {value.quality === "2k" && <span className="field-hint">{o.bigger}</span>}
-      </div>
-
-      <div className="field">
-        <span className="field-label">{o.frameRate}</span>
-        <div className="segmented">
-          {([60, 90, 120] as const).map((v) => (
-            <button key={v} type="button" className={value.fps === v ? "on" : ""} onClick={() => set({ fps: v })}>
-              {v} fps
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="field">
-        <span className="field-label">
-          {o.style}
-          {currentStyle === "custom" && <span className="field-label-note"> · {o.styles.custom}</span>}
-        </span>
-        <div className="looks" role="radiogroup" aria-label={o.style}>
-          {Object.keys(REEL_STYLES).map((v) => (
-            <button key={v} type="button" role="radio" aria-checked={currentStyle === v}
-                    className={currentStyle === v ? "look on" : "look"} onClick={() => pickStyle(v)}>
-              <span className="look-swatch" style={{ background: LOOK_SWATCH[v] }} aria-hidden="true" />
-              {o.styles[v]}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="field">
-        <span className="field-label">{o.grade}</span>
-        <div className="grades" role="radiogroup" aria-label={o.grade}>
-          {(["natural", "punchy", "teal-orange", "warm", "cold", "bw"] as const).map((v) => (
-            <button key={v} type="button" role="radio" aria-checked={(value.grade ?? "natural") === v} title={o.grades[v]}
-                    aria-label={o.grades[v]} className={(value.grade ?? "natural") === v ? "grade on" : "grade"}
-                    style={{ background: GRADE_SWATCH[v] }} onClick={() => setLook({ grade: v })} />
-          ))}
-        </div>
-      </div>
-
-      {fragmovie && (
-        <label className="field">
-          <span className="field-label">{o.music}</span>
-          <select value={value.music} onChange={(e) => set({ music: e.target.value })}>
-            {["track-1", "track-2", "track-3", "none"].map((v) => <option key={v} value={v}>{o.tracks[v]}</option>)}
-          </select>
-        </label>
-      )}
-
-      {fragmovie && (
-        <div className="field">
-          <span className="field-label">{o.transition}</span>
-          <div className="segmented grid-3">
-            {(["whip", "flash", "fade", "zoom", "slide", "cut"] as const).map((v) => (
-              <button key={v} type="button" className={value.transition === v ? "on" : ""} onClick={() => setLook({ transition: v })}>
-                {o.transitions[v]}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="field">
-        <span className="field-label">{o.slowMotion}</span>
-        <div className="segmented">
-          {(["off", "last", "all"] as const).map((v) => (
-            <button key={v} type="button" className={value.slowMotion === v ? "on" : ""} onClick={() => set({ slowMotion: v })}>
-              {o.slow[v]}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="field">
-        <span className="field-label">{o.voice}</span>
-        <div className="segmented">
-          {(["team", "all", "off"] as const).map((v) => (
-            <button key={v} type="button" className={value.voice === v ? "on" : ""} onClick={() => set(v === "off" ? { voice: v, subtitles: "off" } : { voice: v })}>
-              {o.voices[v]}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="field">
-        <span className="field-label">{o.subtitles}</span>
-        <div className="segmented">
-          {(["off", "original", "en", "ru", "uz"] as const).map((v) => (
-            <button key={v} type="button" className={(value.subtitles ?? "off") === v ? "on" : ""} title={o.subs[v]}
-                    disabled={value.voice === "off" && v !== "off"} onClick={() => set({ subtitles: v })}>
-              {v === "off" || v === "original" ? o.subs[v] : v.toUpperCase()}
-            </button>
-          ))}
-        </div>
-        <span className="field-hint">{value.voice === "off" ? o.subsOff : o.subsHint}</span>
-      </div>
-
-      {section === "all" && (
-        <fieldset className="toggles switches">
-          <legend className="field-label">{o.effects}</legend>
-          {effects}
-        </fieldset>
+      </details>
       )}
     </div>
   );

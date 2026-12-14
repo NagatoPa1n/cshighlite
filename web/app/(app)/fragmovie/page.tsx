@@ -10,6 +10,8 @@ import { duration } from "@/lib/format";
 import { FRAGMOVIE_MAX, loadFragmovie, saveFragmovie } from "@/lib/fragmovie";
 import { useI18n } from "@/lib/i18n";
 import { highlightTitle } from "@/lib/i18n/highlight";
+import { rememberOptions } from "@/lib/renderOptions";
+import { mapLabel } from "@/lib/format";
 import type { Highlight, RenderOptions } from "@/lib/types";
 
 export default function FragmoviePage() {
@@ -44,6 +46,17 @@ export default function FragmoviePage() {
     update([...timeline, h]);
   }
 
+  // Drag a play onto another to move it there (the arrows still work too).
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  function dropOn(index: number) {
+    if (dragFrom === null || dragFrom === index) return setDragFrom(null);
+    const next = [...timeline];
+    const [item] = next.splice(dragFrom, 1);
+    next.splice(index, 0, item);
+    setDragFrom(null);
+    update(next);
+  }
+
   function move(index: number, delta: number) {
     const target = index + delta;
     if (target < 0 || target >= timeline.length) return;
@@ -58,6 +71,7 @@ export default function FragmoviePage() {
     setNeedsPro(false);
     try {
       const job = await api.renderFragmovie(timeline.map((h) => h.id), title.trim() || t.reel.defaultTitle, options);
+      rememberOptions([job.id], options);
       update([]);
       router.push(`/renders/${job.id}`);
     } catch (e) {
@@ -69,6 +83,7 @@ export default function FragmoviePage() {
 
   const canRender = timeline.length >= 2 && !submitting;
   const styleName = t.opts.styles[options.style ?? ""] ?? t.opts.styles.hype;
+  const first = timeline[0] ?? null;
 
   return (
     <>
@@ -86,10 +101,8 @@ export default function FragmoviePage() {
           />
         </div>
         <div className="frag-head-right">
-          <span className="muted small">
-            {t.reel.count(timeline.length, FRAGMOVIE_MAX)} · {duration(total)}
-          </span>
-          <button className="btn" onClick={render} disabled={!canRender}>
+          <button className="btn btn-lg" onClick={render} disabled={!canRender}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M7 5l12 7-12 7z" /></svg>
             {submitting ? t.common.starting : timeline.length < 2 ? t.reel.addMore : t.reel.render}
           </button>
         </div>
@@ -101,7 +114,7 @@ export default function FragmoviePage() {
       <div className="builder">
         <section className="library" aria-label={t.reel.yours}>
           <h2>{t.reel.yours}</h2>
-          <span className="muted small">{t.reel.fromAll}</span>
+          <span className="muted small">{t.reel.libSub(timeline.length, FRAGMOVIE_MAX)}</span>
           {library === null && !error && <div className="spinner" />}
           {library?.length === 0 && (
             <p className="muted">
@@ -124,7 +137,7 @@ export default function FragmoviePage() {
                       disabled={!added && timeline.length >= FRAGMOVIE_MAX}
                       aria-label={added ? t.reel.remove : t.reel.add}
                     >
-                      {added ? "−" : "+"}
+                      {added ? "✓" : "+"}
                     </button>
                   }
                 />
@@ -135,18 +148,31 @@ export default function FragmoviePage() {
 
         <section className="frag-center">
           <div className="frag-preview">
-            <span className="frag-preview-title">{title.trim() || t.reel.defaultTitle}</span>
+            {options.letterbox && options.format === "16:9" && <><span className="bars top" /><span className="bars bottom" /></>}
             <span className="frag-preview-style">{t.reel.styleName(styleName)}</span>
-            <span className="hl-tile-play" style={{ width: 76, height: 76 }} aria-hidden="true">
+            <span className="hl-tile-play big" aria-hidden="true">
               <svg width="26" height="26" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="#fff" /></svg>
             </span>
-            <span className="frag-preview-note">{t.reel.previewNote}</span>
+            {first ? (
+              <span className="frag-preview-tag">
+                <span className="tag tag-ace">{first.label}</span>
+                <span className="frag-preview-name">
+                  <b>{first.playerName ?? title.trim() ?? t.reel.defaultTitle}</b>
+                  <span>{mapLabel(first.mapName, t)} · {t.common.round(first.round)}</span>
+                </span>
+              </span>
+            ) : (
+              <span className="frag-preview-title">{title.trim() || t.reel.defaultTitle}</span>
+            )}
+            {options.killCounter && first && first.killCount >= 2 && (
+              <span className="frag-preview-kills"><b>{first.killCount}</b> {t.reel.killWord(first.killCount)}</span>
+            )}
           </div>
 
           <div className="timeline-box">
             <div className="panel-head">
               <h2>{t.reel.timeline}</h2>
-              <span className="muted small">{t.reel.arrows}</span>
+              <span className="muted small">{t.reel.arrows} · {t.reel.count(timeline.length, FRAGMOVIE_MAX)} · {duration(total)}</span>
             </div>
             {timeline.length === 0 ? (
               <p className="muted">{t.reel.empty}</p>
@@ -154,16 +180,15 @@ export default function FragmoviePage() {
               <ol className="timeline strip">
                 <li className="timeline-cap" aria-hidden="true">{t.reel.intro}</li>
                 {timeline.map((h, i) => (
-                  <li
-                    key={h.id}
-                    className={h.type === "ACE" ? "timeline-item ace" : "timeline-item"}
-                    style={{ flex: `${Math.max(h.seconds, 1)} 0 ${Math.max(110, h.seconds * 6)}px` }}
-                  >
-                    <span className="timeline-top">
-                      <span className="tag">{h.label}</span>
+                  <li key={h.id} className={`timeline-item${i === 0 ? " first" : ""}${dragFrom === i ? " dragging" : ""}`}
+                      draggable onDragStart={(e) => { setDragFrom(i); e.dataTransfer.effectAllowed = "move"; }}
+                      onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); dropOn(i); }}
+                      onDragEnd={() => setDragFrom(null)}>
+                    <span className="timeline-thumb">
+                      <span className="tag tag-ace">{h.label}</span>
                       <span className="timeline-len">{duration(h.seconds)}</span>
                     </span>
-                    <span className="timeline-title" title={highlightTitle(h.title, t)}>{highlightTitle(h.title, t)}</span>
+                    <span className="timeline-title" title={highlightTitle(h.title, t)}>{i + 1}. {highlightTitle(h.title, t)}</span>
                     <span className="timeline-actions">
                       <button className="icon-btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label={t.reel.earlier}>‹</button>
                       <button className="icon-btn" onClick={() => move(i, 1)} disabled={i === timeline.length - 1} aria-label={t.reel.later}>›</button>
@@ -179,7 +204,9 @@ export default function FragmoviePage() {
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF5A00" strokeWidth="2" aria-hidden="true">
                   <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
                 </svg>
-                {t.reel.music(t.opts.tracks[options.music] ?? options.music)}
+                <span>{t.opts.tracks[options.music] ?? options.music}</span>
+                <span className="wave" aria-hidden="true" />
+                <span>{duration(total)}</span>
               </div>
             )}
           </div>
@@ -195,6 +222,17 @@ export default function FragmoviePage() {
           <RenderOptionsForm value={options} onChange={setOptions} fragmovie section="settings" />
           <p className="panel-note">{t.reel.endNote}</p>
         </aside>
+      </div>
+
+      <div className="render-bar">
+        <span className="render-bar-text">
+          <b>{t.reel.count(timeline.length, FRAGMOVIE_MAX)} · {duration(total)}</b>
+          <span>{options.format} · {t.opts.camerasShort[options.camera]} · {styleName}</span>
+        </span>
+        <button className="btn" onClick={render} disabled={!canRender}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M7 5l12 7-12 7z" /></svg>
+          {submitting ? t.common.starting : t.room.renderShort}
+        </button>
       </div>
     </>
   );

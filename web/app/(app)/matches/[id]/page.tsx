@@ -9,6 +9,7 @@ import StatusBadge from "@/components/StatusBadge";
 import { api } from "@/lib/api";
 import { friendlyMatchError, isDownloadsApiBlocked, MATCH_IN_PROGRESS, matchStatus, mapLabel, timeAgo } from "@/lib/format";
 import { addToFragmovie } from "@/lib/fragmovie";
+import { rememberOptions } from "@/lib/renderOptions";
 import { useI18n } from "@/lib/i18n";
 import type { Highlight, Match, RenderOptions } from "@/lib/types";
 
@@ -69,6 +70,7 @@ export default function MatchRoomPage() {
     setError(null);
     try {
       const jobs = await api.renderClips(chosen.map((h) => h.id), options);
+      rememberOptions(jobs.map((j) => j.id), options);
       router.push(jobs.length === 1 ? `/renders/${jobs[0].id}` : "/clips");
     } catch (e) {
       setError((e as Error).message);
@@ -99,48 +101,33 @@ export default function MatchRoomPage() {
 
   return (
     <>
-      <Link href="/matches" className="back">← {t.common.matchHistory}</Link>
+      <Link href="/matches" className="back">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+        {t.nav.matches}
+      </Link>
 
       <div
         className={match.mapImageUrl ? "match-hero with-pic" : "match-hero"}
         style={match.mapImageUrl ? { ["--map-pic" as string]: `url("${match.mapImageUrl}")` } : undefined}
       >
         <div>
-          <p className="eyebrow">{uploaded ? t.common.uploadedDemo : t.room.faceitMatch}</p>
+          <p className="eyebrow">
+            {uploaded ? t.common.uploadedDemo : t.room.faceitMatch}
+            {match.finishedAt && <> · {timeAgo(match.finishedAt, t)}</>}
+          </p>
           <h1>{mapLabel(match.mapName, t)}</h1>
         </div>
-        <div className="hero-score">
-          {match.score1 != null && match.score2 != null ? (
+        <div className="hero-right">
+          {match.score1 != null && match.score2 != null && (
             <span className="hero-score-nums">
               <span className="score big">{match.score1}</span>
               <span className="hero-score-sep">:</span>
               <span className="score big">{match.score2}</span>
             </span>
-          ) : null}
-          <span className="hero-meta">
-            {uploaded ? t.common.uploadedDemo : t.room.finished}{match.finishedAt && <> · {timeAgo(match.finishedAt, t)}</>}
-          </span>
-        </div>
-        <StatusBadge {...status} />
-      </div>
-
-      {ready && (
-        <div className="room-actions">
-          {match.hasReplay ? (
-            <Link href={`/matches/${id}/replay`} className="btn btn-outline">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="10" r="1.5" fill="currentColor" />
-                <circle cx="15" cy="14" r="1.5" fill="currentColor" /><path d="M9 10l6 4" />
-              </svg>
-              {t.room.watchReplay}
-            </Link>
-          ) : (
-            <span className="muted small">
-              {t.room.replayHint} <Link href="/matches">{t.common.matchHistory}</Link> {t.room.replayHintEnd}
-            </span>
           )}
+          <StatusBadge {...status} />
         </div>
-      )}
+      </div>
 
       {error && <div className="alert alert-bad">{error}</div>}
       {notice && (
@@ -178,10 +165,29 @@ export default function MatchRoomPage() {
       {ready && (
         <div className="room">
           <div className="room-main">
+            {match.hasReplay ? (
+              <Link href={`/matches/${id}/replay`} className="replay-card">
+                <span className="replay-card-icon" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" />
+                  </svg>
+                </span>
+                <span className="replay-card-text">
+                  <b>{t.room.watchReplay}</b>
+                  <span>{t.room.replayCardHint}</span>
+                </span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+              </Link>
+            ) : (
+              <p className="muted small">
+                {t.room.replayHint} <Link href="/matches">{t.common.matchHistory}</Link> {t.room.replayHintEnd}
+              </p>
+            )}
+
             <div className="section-head" style={{ marginTop: 0 }}>
-              <h1>
+              <h2 className="section-title">
                 {t.room.highlights} <span className="accent">{highlights?.length ?? ""}</span>
-              </h1>
+              </h2>
               <div className="segmented small">
                 <button className={mine ? "on" : ""} onClick={() => setMine(true)}>{t.room.mine}</button>
                 <button className={!mine ? "on" : ""} onClick={() => setMine(false)}>{t.room.allPlayers}</button>
@@ -221,9 +227,10 @@ export default function MatchRoomPage() {
             <RenderOptionsForm value={options} onChange={setOptions} />
             <div className="panel-count">
               <span>{t.room.selected}</span>
-              <b>{selected.size}</b>
+              <b>{t.common.highlights(selected.size)}</b>
             </div>
             <button className="btn btn-lg btn-block" onClick={renderClips} disabled={submitting || selected.size === 0}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M7 5l12 7-12 7z" /></svg>
               {submitting ? t.common.starting : t.room.renderN(selected.size)}
             </button>
             <button className="btn btn-outline btn-block" onClick={toFragmovie} disabled={selected.size === 0}>
@@ -237,6 +244,18 @@ export default function MatchRoomPage() {
             )}
             <p className="panel-note">{t.room.note}</p>
           </aside>
+
+          {/* Phones: the render button stays at the bottom of the screen. */}
+          <div className="render-bar">
+            <span className="render-bar-text">
+              <b>{t.room.selectedN(selected.size)}</b>
+              <span>{options.format} · {t.opts.camerasShort[options.camera]} · {t.opts.qualitiesShort[options.quality]} · {t.opts.styles[options.style ?? "clean"] ?? ""}</span>
+            </span>
+            <button className="btn" onClick={renderClips} disabled={submitting || selected.size === 0}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M7 5l12 7-12 7z" /></svg>
+              {submitting ? t.common.starting : t.room.renderShort}
+            </button>
+          </div>
         </div>
       )}
     </>

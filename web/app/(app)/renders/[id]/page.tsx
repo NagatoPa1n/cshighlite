@@ -9,6 +9,7 @@ import StatusBadge from "@/components/StatusBadge";
 import { api } from "@/lib/api";
 import { RENDER_FINISHED, renderStatus, timeAgo } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { rememberedOptions } from "@/lib/renderOptions";
 import type { Render, RenderStatus } from "@/lib/types";
 
 const STEPS = ["QUEUED", "RECORDING", "ENCODING", "DONE"] as const;
@@ -70,14 +71,31 @@ export default function RenderPage() {
   const kindLabel = render.kind === "FRAGMOVIE" ? t.common.reel : t.common.clip;
   const done = render.status === "DONE" && !!render.videoUrl;
 
+  // The settings this browser used to make the video (Camera, Look, ...), when it remembers them.
+  const o = rememberedOptions(render.id);
+  const details: [string, string][] = o
+    ? [
+        [t.opts.camera, t.opts.cameras[o.camera] ?? o.camera],
+        [t.opts.look, t.opts.styles[o.style ?? ""] ?? t.opts.styles.custom],
+        [t.opts.format, `${o.format} · ${t.opts.qualitiesShort[o.quality]} · ${o.fps} fps`],
+        [t.opts.subtitles, t.opts.subs[o.subtitles ?? "off"]],
+        [t.opts.slowMotion, t.opts.slow[o.slowMotion]],
+        [t.render.availableUntil, t.common.soon],
+      ]
+    : [];
+
   return (
     <>
-      <Link href="/clips" className="back">← {t.common.myClips}</Link>
+      <Link href="/clips" className="back">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+        {t.common.myClips}
+      </Link>
 
       <div className="clip-layout">
         <div className="clip-main">
           {done ? (
             <div className="player">
+              <span className="clip-kind player-kind">{kindLabel}</span>
               <video src={render.videoUrl!} poster={render.thumbnailUrl ?? undefined} controls playsInline />
             </div>
           ) : render.status === "FAILED" ? (
@@ -95,8 +113,11 @@ export default function RenderPage() {
               </span>
             </div>
           )}
-          <div>
-            <p className="eyebrow">{kindLabel}</p>
+          <div className="clip-head">
+            <p className="clip-head-tags">
+              <span className="tag tag-ace">{kindLabel}</span>
+              <StatusBadge {...status} />
+            </p>
             <h1>{render.title || t.common.untitled}</h1>
             <p className="muted">
               {t.render.started(timeAgo(render.createdAt, t), render.highlightIds.length)}
@@ -107,8 +128,9 @@ export default function RenderPage() {
         <aside className="clip-side">
           {done ? (
             <div className="panel">
-              <h2>{t.render.downloadShare}</h2>
+              <h2 className="sr-only">{t.render.downloadShare}</h2>
               <ClipActions render={render} />
+              <DeleteClipButton render={render} onDeleted={() => router.push("/clips")} />
             </div>
           ) : (
             <div className="panel">
@@ -127,12 +149,16 @@ export default function RenderPage() {
               <p className="panel-note">{t.render.leave}</p>
             </div>
           )}
-          <div className="panel">
-            <h2>{t.render.more}</h2>
-            <Link href="/matches" className="btn btn-ghost btn-block">{t.render.renderMore}</Link>
-            <Link href="/fragmovie" className="btn btn-ghost btn-block">{t.render.makeReel}</Link>
-            <DeleteClipButton render={render} onDeleted={() => router.push("/clips")} />
-          </div>
+          {details.length > 0 && (
+            <div className="panel details-card">
+              <dl className="details">
+                {details.map(([k, v]) => (
+                  <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+                ))}
+              </dl>
+            </div>
+          )}
+          {!done && <DeleteClipButton render={render} onDeleted={() => router.push("/clips")} />}
         </aside>
       </div>
     </>

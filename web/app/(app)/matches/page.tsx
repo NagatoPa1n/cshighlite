@@ -16,7 +16,6 @@ export default function MatchesPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
-  const [rescanning, setRescanning] = useState(false);
   const [upload, setUpload] = useState<{ name: string; percent: number } | null>(null);
   const [filter, setFilter] = useState<"all" | "highlights" | "failed">("all");
   const [map, setMap] = useState("");
@@ -32,10 +31,18 @@ export default function MatchesPage() {
     }
   }, []);
 
+  const [videos, setVideos] = useState<number | null>(null);
+
   useEffect(() => {
     load();
+    api.clips().then((c) => setVideos(c.filter((r) => r.status === "DONE").length)).catch(() => setVideos(null));
     const pending = timers.current;
-    return () => pending.forEach(clearTimeout);
+    const onRescan = () => load();
+    window.addEventListener("cshighlite:rescan", onRescan);
+    return () => {
+      pending.forEach(clearTimeout);
+      window.removeEventListener("cshighlite:rescan", onRescan);
+    };
   }, [load]);
 
   // Refresh while any match is still downloading or being parsed.
@@ -69,21 +76,6 @@ export default function MatchesPage() {
     }
   }
 
-  async function rescan() {
-    if (!window.confirm(t.matches.rescanConfirm)) return;
-    setRescanning(true);
-    setNotice(null);
-    try {
-      const { queued } = await api.reparse();
-      setNotice(queued ? t.matches.rescanQueued(queued) : t.matches.noDemos);
-      await load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setRescanning(false);
-    }
-  }
-
   async function onFile(file: File | undefined) {
     if (!file) return;
     setError(null);
@@ -101,23 +93,12 @@ export default function MatchesPage() {
     }
   }
 
-  async function toggleAutoImport(autoImport: boolean) {
-    try {
-      setMe(await api.updateMe({ autoImport }));
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
-  // The newest processed match where the player has highlights, for the strip at the top.
-  const latest = matches?.find((m) => m.status === "READY" && m.myHighlights > 0) ?? null;
-
   const all = matches ?? [];
   const stats = [
     { label: t.matches.statMatches, value: all.length },
     { label: t.matches.statHighlights, value: all.reduce((n, m) => n + m.myHighlights, 0) },
     { label: t.matches.statAces, value: all.filter((m) => m.myTags.some((tag) => tag.startsWith("ACE"))).length },
-    { label: t.matches.statWith, value: all.filter((m) => m.myHighlights > 0).length },
+    { label: t.matches.statVideos, value: videos ?? "–" },
   ];
   const maps = Array.from(new Set(all.map((m) => m.mapName).filter((n): n is string => !!n))).sort();
   const shown = all.filter((m) =>
@@ -128,18 +109,25 @@ export default function MatchesPage() {
     <>
       <div className="page-head">
         <div>
-          <h1>{t.common.matchHistory}</h1>
-          <p className="muted">
+          <h1>{t.nav.matches}</h1>
+          <p className="muted page-sub">{t.matches.subtitle}</p>
+          <p className="muted page-sync">
+            <span className={me.autoImport ? "sync-dot" : "sync-dot off"} aria-hidden="true" />
             {me.lastSyncedAt ? t.matches.lastSynced(timeAgo(me.lastSyncedAt, t)) : t.matches.notSynced}
           </p>
         </div>
         <div className="head-actions">
-          <label className="toggle switch-inline" title={t.matches.autoImportTitle}>
-            <input type="checkbox" role="switch" checked={me.autoImport} onChange={(e) => toggleAutoImport(e.target.checked)} />
-            <span>{t.matches.autoImport}</span>
-          </label>
-          <button className="btn btn-ghost btn-sm" onClick={() => fileInput.current?.click()} disabled={!!upload}>
-            {t.matches.upload}
+          <button className="btn btn-ghost" onClick={syncNow} disabled={syncing} aria-label={t.matches.sync}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M20 12a8 8 0 01-14 5M4 12a8 8 0 0114-5M18 3v4h-4M6 21v-4h4" />
+            </svg>
+            <span className="btn-text">{syncing ? t.matches.syncing : t.matches.sync}</span>
+          </button>
+          <button className="btn" onClick={() => fileInput.current?.click()} disabled={!!upload} aria-label={t.matches.upload}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M12 16V4M6 10l6-6 6 6M4 20h16" />
+            </svg>
+            <span className="btn-text">{t.matches.upload}</span>
           </button>
           <input
             ref={fileInput}
@@ -148,13 +136,6 @@ export default function MatchesPage() {
             hidden
             onChange={(e) => onFile(e.target.files?.[0])}
           />
-          <button className="btn btn-ghost btn-sm" onClick={rescan} disabled={rescanning || busy}
-                  title={t.matches.rescanTitle}>
-            {rescanning ? t.matches.rescanning : t.matches.rescan}
-          </button>
-          <button className="btn btn-sm" onClick={syncNow} disabled={syncing}>
-            {syncing ? t.matches.syncing : t.matches.sync}
-          </button>
         </div>
       </div>
 
@@ -169,20 +150,6 @@ export default function MatchesPage() {
           <div className="progress"><div style={{ width: `${upload.percent}%` }} /></div>
           <span className="muted">{upload.percent}%</span>
         </div>
-      )}
-
-      {latest && (
-        <section className="new-strip" aria-label={t.matches.newHighlights}>
-          <div>
-            <p className="eyebrow">{t.matches.newFromLast}</p>
-            <div className="new-strip-title">
-              {mapLabel(latest.mapName, t)}
-              {latest.score1 != null && latest.score2 != null && <> {latest.score1} : {latest.score2}</>}
-              {" · "}{t.matches.weFound} {latest.myTags.length > 0 ? latest.myTags.join(", ") : t.common.highlights(latest.myHighlights)}
-            </div>
-          </div>
-          <Link href={`/matches/${latest.id}`} className="btn">{t.matches.renderHighlights}</Link>
-        </section>
       )}
 
       {matches === null && !error && <div className="spinner" />}
@@ -206,15 +173,15 @@ export default function MatchesPage() {
           </div>
 
           <div className="match-filters">
-            <div className="filter-bar" role="group" aria-label={t.matches.filterLabel}>
+            <div className="chips" role="group" aria-label={t.matches.filterLabel}>
               {(["all", "highlights", "failed"] as const).map((f) => (
-                <button key={f} type="button" aria-pressed={filter === f} className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>
+                <button key={f} type="button" aria-pressed={filter === f} className={filter === f ? "chip on" : "chip"} onClick={() => setFilter(f)}>
                   {f === "all" ? t.matches.filterAll : f === "highlights" ? t.matches.filterHighlights : t.matches.filterFailed}
                 </button>
               ))}
             </div>
             <label className="sr-only" htmlFor="map-filter">{t.matches.allMaps}</label>
-            <select id="map-filter" className="map-select" value={map} onChange={(e) => setMap(e.target.value)}>
+            <select id="map-filter" className="chip map-select" value={map} onChange={(e) => setMap(e.target.value)}>
               <option value="">{t.matches.allMaps}</option>
               {maps.map((n) => <option key={n} value={n}>{mapLabel(n, t)}</option>)}
             </select>
@@ -261,7 +228,7 @@ export default function MatchesPage() {
                     )}
                   </span>
                   <span className={ready && m.myHighlights > 0 ? "match-open hot" : "match-open"}>
-                    {ready ? t.matches.view : MATCH_IN_PROGRESS.has(m.status) ? t.matches.scanning : t.matches.details}
+                    {ready ? (m.myHighlights > 0 ? t.matches.open : t.matches.view) : MATCH_IN_PROGRESS.has(m.status) ? t.matches.scanning : t.matches.details}
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                   </span>
                 </Link>

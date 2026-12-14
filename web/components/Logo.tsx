@@ -12,7 +12,7 @@ export default function Logo({ size = 30 }: { size?: number }) {
   return (
     <span className="logo">
       <LogoMark size={size} />
-      <span>CSHighlite</span>
+      <span className="wordmark">CS<span>HIGHLITE</span></span>
     </span>
   );
 }
