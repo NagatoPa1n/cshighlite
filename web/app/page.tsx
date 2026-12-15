@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import Logo from "@/components/Logo";
 import { api, signInUrl } from "@/lib/api";
@@ -10,6 +10,15 @@ import { useI18n } from "@/lib/i18n";
 export default function Home() {
   const { t } = useI18n();
   const [signedIn, setSignedIn] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [muted, setMuted] = useState(true);
+  function toggleSound() {
+    const v = videoRef.current;
+    if (!v) return;
+    v.muted = !v.muted;
+    if (!v.muted) v.play().catch(() => {});
+    setMuted(v.muted);
+  }
 
   useEffect(() => {
     api.me().then(() => setSignedIn(true)).catch(() => setSignedIn(false));
@@ -82,20 +91,33 @@ export default function Home() {
             <div className="hero-visual" id="example" aria-label={t.landing.example}>
               <span className="hero-glow" aria-hidden="true" />
               <div className="hero-card">
-                <div className="hero-card-pic">
-                  <span className="tag tag-ace">ACE</span>
-                  <span className="hero-feed" aria-hidden="true">
-                    {["3", "4", "5"].map((n) => (
-                      <span key={n} className="hero-kill"><b className="t">k1ller_uz</b> AK-47 <b className="ct">Enemy {n}</b></span>
-                    ))}
-                  </span>
-                  <span className="hero-card-play" aria-hidden="true">
-                    <svg width="26" height="26" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="#fff" /></svg>
-                  </span>
+                <div className="hero-card-pic hero-card-video">
+                  <video
+                    ref={videoRef}
+                    src="/example-ace.mp4"
+                    poster="/example-ace.jpg"
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    preload="metadata"
+                  />
+                  <button
+                    type="button"
+                    className="hero-sound"
+                    onClick={toggleSound}
+                    aria-label={muted ? t.landing.soundOn : t.landing.soundOff}
+                    title={muted ? t.landing.soundOn : t.landing.soundOff}
+                  >
+                    {muted ? (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4zM23 9l-6 6M17 9l6 6" /></svg>
+                    ) : (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14" /></svg>
+                    )}
+                  </button>
                 </div>
                 <div className="hero-card-body">
                   <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                    <span className="level-ring" aria-label={t.landing.exampleLevel}>10</span>
                     <div>
                       <div style={{ color: "#fff", fontWeight: 600 }}>{t.landing.exampleTitle}</div>
                       <div className="muted small">{t.landing.exampleDetail}</div>
@@ -105,10 +127,16 @@ export default function Home() {
                 </div>
               </div>
               <div className="hero-vertical" aria-hidden="true">
+                <video
+                  src="/example-reel-vertical.mp4"
+                  poster="/example-reel-vertical.jpg"
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
+                />
                 <span className="tag">9:16</span>
-                <span className="hero-card-play small">
-                  <svg width="16" height="16" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="#fff" /></svg>
-                </span>
               </div>
             </div>
           </section>

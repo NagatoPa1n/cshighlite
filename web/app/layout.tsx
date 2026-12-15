@@ -17,7 +17,12 @@ async function currentLocale(): Promise<Locale> {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  return META[await currentLocale()];
+  return {
+    ...META[await currentLocale()],
+    metadataBase: new URL(process.env.NEXT_PUBLIC_BACKEND_URL ?? "https://cshighlite.uz"),
+    manifest: "/manifest.webmanifest",
+    keywords: ["CSHighlite", "CS2 highlights", "FACEIT highlights", "CS2 clips", "CS2 fragmovie", "FACEIT demo", "highlight reel"],
+  };
 }
 
 /** iPhone/iPad get the Liquid Glass look, Android phones the One UI look; everything else the plain one. */

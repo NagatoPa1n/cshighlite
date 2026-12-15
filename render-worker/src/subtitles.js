@@ -121,7 +121,7 @@ export async function makeSubtitles({ rec, segment, options, pieces, size, bar, 
   // Callouts written the way players know them ("кон" -> "КОН"), in Russian subtitles only: English
   // ones keep "short" and "door" as words.
   if (mode === "ru" || (mode === "original" && language === "ru")) {
-    lines = lines.map((l) => ({ ...l, text: fixCallouts(l.text) }));
+    lines = lines.map((l) => ({ ...l, text: fixCallouts(l.text, segment?.mapName) }));
   }
 
   // Slow motion stretches the part: move the lines with it.

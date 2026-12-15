@@ -3,7 +3,7 @@ export function LogoMark({ size = 40 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
       <path d="M14 2l11 6.5v11L14 26 3 19.5v-11z" fill="#FF5A00" />
-      <path d="M11.5 9.5l7 4.5-7 4.5z" fill="#0D0D0D" />
+      <path d="M11 8.8l8.2 5.2-8.2 5.2z" fill="#0D0D0D" />
     </svg>
   );
 }

@@ -13,7 +13,7 @@ public record AppProperties(
 
     public record Faceit(String apiKey, String dataBaseUrl, String downloadBaseUrl) {}
 
-    public record Storage(String endpoint, String publicEndpoint, String parserEndpoint, String region,
+    public record Storage(String endpoint, String publicEndpoint, String parserEndpoint, String workerEndpoint, String region,
                           String bucket, String accessKey, String secretKey) {}
 
     public record Sync(long intervalMs, int matchesPerSync) {}

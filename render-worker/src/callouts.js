@@ -18,8 +18,128 @@ export const CALLOUTS = [
   { say: "СТЭРС", heard: ["стэрс", "стерс", "стейрс", "стэйрс", "stairs"] },
   { say: "АНДЕР", heard: ["андер", "under"] },
   { say: "ШОРТ", heard: ["шорт", "short"] },
-  { say: "Темпл", heard: ["темпл", "темпел", "temple"] },
-  { say: "Плант", heard: ["плант", "плэнт", "plant"] },
+  { say: "ТЕМПЛ", heard: ["темпл", "темпел", "temple"] },
+  { say: "ПЛАНТ", heard: ["плант", "плэнт", "plant"] },
+];
+
+// Callouts of one map only, so a word that is ordinary on other maps ("яма", "банан") is left alone there.
+// "keep: true" keeps the word's Russian ending and only writes it in capitals: "на банане" -> "на БАНАНЕ".
+export const MAP_CALLOUTS = {
+  mirage: [
+    { say: "ЛАДДЕР", heard: ["ладдер", "лестница", "лестнице", "ladder"] },
+    { say: "ФАЕРБОКС", heard: ["фаербокс", "файербокс", "firebox"] },
+    { say: "ТИКЕТ", heard: ["тикет", "тикетах", "ticket", "booth"] },
+    { say: "БЕНЧ", heard: ["бенч", "бенчи", "bench"] },
+    { say: "ДЖАНГЛ", heard: ["джангл", "джунгли", "джангел", "jungle"] },
+    { say: "ТЕТРИС", heard: ["тетрис", "tetris"] },
+    { say: "СЭНДВИЧ", heard: ["сэндвич", "сендвич", "сэндвичь", "sandwich"] },
+    { say: "АПАРТЫ", heard: ["апарты", "апартаменты", "апарт", "апартах"] },
+    { say: "МАРКЕТ", heard: ["маркет", "market"], keep: true },
+    { say: "ТИ РАМП", heard: ["ти рамп", "т рамп", "тирамп", "t ramp"] },
+    { say: "ОКНО", heard: ["окно", "окне", "окна"], keep: true },
+    { say: "КУХНЯ", heard: ["кухня", "кухне", "кухню"], keep: true },
+    { say: "ТОП МИД", heard: ["топ мид", "топмид", "top mid"] },
+  ],
+  inferno: [
+    { say: "БОКСЫ", heard: ["боксы", "боксах", "бокс", "boxes"] },
+    { say: "ПЕРВАЯ ОРАНЖЕВАЯ", heard: ["первая оранжевая", "первой оранжевой"] },
+    { say: "ВТОРАЯ ОРАНЖЕВАЯ", heard: ["вторая оранжевая", "второй оранжевой"] },
+    { say: "КОНСТРАКШН", heard: ["констракшн", "конструкшн", "construction"] },
+    { say: "БАНАН", heard: ["банан"], keep: true },
+    { say: "АРКА", heard: ["арка", "арке", "арку", "арки"], keep: true },
+    { say: "ГРОБ", heard: ["гроб", "гробу", "гробе"], keep: true },
+    { say: "ЯМА", heard: ["яма", "яме", "яму", "ямы"], keep: true },
+    { say: "БАЛКОН", heard: ["балкон"], keep: true },
+    { say: "ЛИБА", heard: ["либа", "либе", "либу", "библиотека", "библиотеке", "library"] },
+    { say: "АПЫ", heard: ["апы", "апсы", "апах", "апартаменты", "апарты"] },
+    { say: "КАР", heard: ["кар", "car"] },
+    { say: "ТРИ ТАЧКИ", heard: ["три тачки", "три машины"] },
+  ],
+  dust2: [
+    { say: "КАРМАН", heard: ["карман"], keep: true },
+    { say: "ГЕЙТ", heard: ["гейт", "гейты", "gate"] },
+    { say: "ДВЕРИ", heard: ["двери", "дверях", "дверь"], keep: true },
+    { say: "ЛОНГ", heard: ["лонг", "long"], keep: true },
+    { say: "ЯМА", heard: ["яма", "яме", "яму", "ямы"], keep: true },
+    { say: "КЭТ", heard: ["кэт", "кет", "кат", "cat", "катвок", "кэтвок"] },
+    { say: "ТУННЕЛИ", heard: ["туннел", "тунел"], keep: true },
+    { say: "АППЕР", heard: ["аппер", "апер", "upper"] },
+    { say: "ЛОУЭР", heard: ["лоуэр", "ловер", "лоер", "lower"] },
+    { say: "ГУСЬ", heard: ["гусь", "гуся", "гусе", "goose"] },
+    { say: "ИКСБОКС", heard: ["иксбокс", "икс бокс", "xbox", "x box"] },
+    { say: "СИНИЕ", heard: ["синие", "синих", "синим"], keep: true },
+  ],
+  nuke: [
+    { say: "ГАРАЖ", heard: ["гараж"], keep: true },
+    { say: "МИНИ", heard: ["мини", "mini"] },
+    { say: "ДЕКОН", heard: ["декон", "decon"] },
+    { say: "ХАТ", heard: ["хат", "хатка", "хатке", "хатку", "hut"] },
+    { say: "СЕКРЕТ", heard: ["секрет", "secret"], keep: true },
+    { say: "АУТСАЙД", heard: ["аутсайд", "outside"], keep: true },
+    { say: "СИЛОСЫ", heard: ["силос", "силосы", "силосах", "silo"] },
+    { say: "ЛОББИ", heard: ["лобби", "lobby"] },
+    { say: "ВЕНТЫ", heard: ["венты", "вент", "вентах", "вентиляция", "вентиляции", "vent", "vents"] },
+    { say: "РАМПА", heard: ["рампа", "рампе", "рампу", "рампы"], keep: true },
+    { say: "ТРАКИ", heard: ["траки", "трак", "траках", "фуры", "фура"] },
+  ],
+  ancient: [
+    { say: "РЕД РУМ", heard: ["ред рум", "редрум", "red room"] },
+    { say: "ЛАВА", heard: ["лава", "лаве", "lava"] },
+    { say: "ДОНАТ", heard: ["донат", "donut"], keep: true },
+    { say: "ТЕМПЛ", heard: ["темпл", "temple"], keep: true },
+    { say: "ЭЛБОУ", heard: ["элбоу", "эльбоу", "elbow"] },
+    { say: "КЕЙВ", heard: ["кейв", "кэйв", "cave"] },
+    { say: "ХАУС", heard: ["хаус", "house"] },
+  ],
+  overpass: [
+    { say: "МОНСТР", heard: ["монстр", "monster"], keep: true },
+    { say: "ФОНТАН", heard: ["фонтан", "fountain"], keep: true },
+    { say: "ТУАЛЕТЫ", heard: ["туалет"], keep: true },
+    { say: "ПАРК", heard: ["парк", "park"], keep: true },
+    { say: "ХИВЕН", heard: ["хивен", "хэвен", "хевен", "heaven"] },
+    { say: "БАНК", heard: ["банк", "bank"], keep: true },
+    { say: "ПИЦЦА", heard: ["пицца", "пиццу", "пицце"], keep: true },
+  ],
+  train: [
+    { say: "АЙВИ", heard: ["айви", "ivy"] },
+    { say: "ПОПДОГ", heard: ["попдог", "поп дог", "popdog"] },
+    { say: "ХЭВЕН", heard: ["хэвен", "хевен", "heaven"] },
+    { say: "ВАГОНЫ", heard: ["вагон"], keep: true },
+  ],
+  vertigo: [
+    { say: "РАМПА", heard: ["рампа", "рампе", "рампу", "рампы"], keep: true },
+    { say: "ЛИФТ", heard: ["лифт"], keep: true },
+    { say: "ЛЕСА", heard: ["леса", "лесах", "стройка", "стройке", "scaffolding"] },
+  ],
+};
+
+// Said on every map.
+export const COMMON_CALLOUTS = [
+  { say: "SMOKES ON A", heard: ["смоки на а", "смоки на эй", "смок на а", "смоки а", "смоки на a", "smokes on a", "smoke on a"] },
+  { say: "SMOKES ON B", heard: ["смоки на б", "смоки на би", "смоки на бэ", "смок на б", "смоки би", "смоки на b", "smokes on b", "smoke on b"] },
+  { say: "FAST A", heard: ["фаст а", "фаст эй", "фаст a", "фастом на а", "fast a"] },
+  { say: "FAST B", heard: ["фаст б", "фаст би", "фаст бэ", "фаст b", "фастом на б", "fast b"] },
+  { say: "МИД", heard: ["мид", "mid"], keep: true },
+  // Calls about the round, the buy and utility
+  { say: "ФУЛЛ БАЙ", heard: ["фулл бай", "фул бай", "фулбай", "full buy"] },
+  { say: "ЭКО", heard: ["эко", "eco"] },
+  { say: "ФОРС", heard: ["форс", "форсим", "форсбай", "форс бай", "force"] },
+  { say: "СЕЙВ", heard: ["сейв", "сэйв"], keep: true },
+  { say: "РОТЕЙТ", heard: ["ротейт", "ротэйт", "ротейн"], keep: true },
+  { say: "ЛОУ", heard: ["лоу", "лов хп", "low"] },
+  { say: "ДЕФЬЮЗ", heard: ["дефьюз", "дефуз", "дефайз", "дифьюз", "дефюз", "defuse"] },
+  { say: "СМОК", heard: ["смок", "смоук"], keep: true },
+  { say: "ФЛЕШ", heard: ["флеш", "флэш", "флешк", "флэшк"], keep: true },
+  { say: "МОЛИК", heard: ["молик", "молотов", "моли"], keep: true },
+  { say: "AWP", heard: ["авп", "эвп", "awp", "авпшер", "авпшник"] },
+  { say: "ДИГЛ", heard: ["дигл", "deagle"], keep: true },
+  { say: "КЛАТЧ", heard: ["клатч", "клач"], keep: true },
+  { say: "ЭЙС", heard: ["эйс", "ace"] },
+  { say: "ТРЕЙД", heard: ["трейд", "трэйд"], keep: true },
+  { say: "ДРОП", heard: ["дроп"], keep: true },
+  { say: "ПУШ", heard: ["пуш"], keep: true },
+  { say: "БОМБА", heard: ["бомба", "бомбу", "бомбе", "бомбой", "си четыре", "c4"], keep: true },
+  { say: "СИ ТИ", heard: ["си ти", "сити", "кт спавн", "ct spawn"] },
 ];
 
 // Callouts run together with the next word: Whisper writes a different, real word. Only fixed where
@@ -32,18 +152,31 @@ export const PHRASES = [
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // One pattern per callout; spaces and dashes inside may vary ("а сайд", "а  сайд", "а-сайд").
-const PATTERNS = CALLOUTS.map(({ say, heard }) => ({
-  say,
-  re: new RegExp(
-    `(?<![\\p{L}\\p{N}])(?:${heard.map((h) => escapeRe(h).replace(/[ -]/g, "[\\s-]*")).join("|")})(?![\\p{L}\\p{N}])`,
-    "giu",
-  ),
-}));
+// "keep" callouts also match the word's ending ("банан|е") and are written in capitals as heard.
+function compile(list) {
+  return list.map(({ say, heard, keep }) => ({
+    say,
+    keep: !!keep,
+    re: new RegExp(
+      `(?<![\\p{L}\\p{N}])(?:${heard.map((h) => escapeRe(h).replace(/[ -]/g, "[\\s-]*")).join("|")})${keep ? "\\p{L}{0,4}" : ""}(?![\\p{L}\\p{N}])`,
+      "giu",
+    ),
+  }));
+}
 
-/** The line with its callouts written the usual way. */
-export function fixCallouts(text) {
+const PATTERNS = compile([...COMMON_CALLOUTS, ...CALLOUTS]);
+const MAP_PATTERNS = Object.fromEntries(Object.entries(MAP_CALLOUTS).map(([m, list]) => [m, compile(list)]));
+
+/** "de_mirage" / "Mirage" -> "mirage" */
+const mapKey = (map) => String(map ?? "").toLowerCase().replace(/^(de|cs|ar)_/, "").replace(/[^a-z0-9]/g, "");
+
+/** The line with its callouts written the usual way; the map's own callouts too when the map is known. */
+export function fixCallouts(text, map) {
   let out = text;
   for (const [re, to] of PHRASES) out = out.replace(re, to);
-  for (const { say, re } of PATTERNS) out = out.replace(re, say);
+  const own = MAP_PATTERNS[mapKey(map)] ?? [];
+  for (const { say, re, keep } of [...own, ...PATTERNS]) {
+    out = out.replace(re, (m) => (keep ? m.toUpperCase() : say));
+  }
   return out;
 }

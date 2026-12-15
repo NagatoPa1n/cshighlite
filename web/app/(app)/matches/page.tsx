@@ -76,9 +76,20 @@ export default function MatchesPage() {
     }
   }
 
+  const [isIos, setIsIos] = useState(false);
+  useEffect(() => {
+    setIsIos(/iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+  }, []);
+
   async function onFile(file: File | undefined) {
     if (!file) return;
     setError(null);
+    if (!/\.dem(\.(zst|gz))?$/i.test(file.name)) {
+      setError(t.matches.notDemo);
+      if (fileInput.current) fileInput.current.value = "";
+      return;
+    }
     setNotice(null);
     setUpload({ name: file.name, percent: 0 });
     try {
@@ -132,7 +143,9 @@ export default function MatchesPage() {
           <input
             ref={fileInput}
             type="file"
-            accept=".dem,.gz,.zst"
+            // iPhone/iPad grey out .dem and .dem.zst files when "accept" is set (iOS doesn't know these types),
+            // so there we allow any file and check the name ourselves in onFile.
+            accept={isIos ? undefined : ".dem,.gz,.zst"}
             hidden
             onChange={(e) => onFile(e.target.files?.[0])}
           />

@@ -32,6 +32,7 @@ public class StorageService {
     private final S3Presigner internalPresigner;
     private final S3Presigner publicPresigner;
     private final S3Presigner parserPresigner;
+    private final S3Presigner workerPresigner;
     private final String bucket;
 
     public StorageService(AppProperties props) {
@@ -61,6 +62,14 @@ public class StorageService {
                 ? internalPresigner
                 : S3Presigner.builder()
                         .endpointOverride(URI.create(cfg.parserEndpoint()))
+                        .region(region).credentialsProvider(creds)
+                        .serviceConfiguration(pathStyle)
+                        .build();
+        // Render workers may run on another PC (e.g. a home PC with CS2 while the site runs on a server).
+        this.workerPresigner = cfg.workerEndpoint() == null || cfg.workerEndpoint().isBlank()
+                ? internalPresigner
+                : S3Presigner.builder()
+                        .endpointOverride(URI.create(cfg.workerEndpoint()))
                         .region(region).credentialsProvider(creds)
                         .serviceConfiguration(pathStyle)
                         .build();
@@ -102,7 +111,7 @@ public class StorageService {
 
     /** URL that the parser and render workers can download from (inside the Docker network). */
     public String internalGetUrl(String key, Duration ttl) {
-        return internalPresigner.presignGetObject(GetObjectPresignRequest.builder()
+        return workerPresigner.presignGetObject(GetObjectPresignRequest.builder()
                 .signatureDuration(ttl)
                 .getObjectRequest(b -> b.bucket(bucket).key(key))
                 .build()).url().toString();
@@ -118,7 +127,7 @@ public class StorageService {
 
     /** URL a render worker uploads the finished video to. */
     public String internalPutUrl(String key, Duration ttl) {
-        return internalPresigner.presignPutObject(PutObjectPresignRequest.builder()
+        return workerPresigner.presignPutObject(PutObjectPresignRequest.builder()
                 .signatureDuration(ttl)
                 .putObjectRequest(b -> b.bucket(bucket).key(key))
                 .build()).url().toString();

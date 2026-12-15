@@ -1,0 +1,23 @@
+# Caddy gets and renews the HTTPS certificates by itself.
+{$DOMAIN}, www.{$DOMAIN} {
+	@www host www.{$DOMAIN}
+	redir @www https://{$DOMAIN}{uri} permanent
+
+	request_body {
+		max_size 1GB
+	}
+	encode zstd gzip
+
+	# FACEIT sign-in and the API go straight to Spring Boot; everything else is the Next.js site
+	@backend path /api/* /oauth2/* /login/oauth2/*
+	reverse_proxy @backend backend:8080
+	reverse_proxy web:3000
+}
+
+# Video storage: browsers play videos from here, the render worker on the home PC uploads here
+files.{$DOMAIN} {
+	request_body {
+		max_size 4GB
+	}
+	reverse_proxy minio:9000
+}

@@ -79,6 +79,9 @@ app:
     # Address the Go parser downloads demos from. Differs from endpoint when the backend runs
     # outside Docker but the parser runs inside it (then: http://minio:9000). Empty = same as endpoint.
     parser-endpoint: ${S3_PARSER_ENDPOINT:}
+    # Address render workers download demos from and upload videos to. On a server with the worker on
+    # another PC this is the public storage address (e.g. https://files.cshighlite.uz). Empty = same as endpoint.
+    worker-endpoint: ${S3_WORKER_ENDPOINT:}
     region: ${S3_REGION:us-east-1}
     bucket: ${S3_BUCKET:cshighlite}
     access-key: ${S3_ACCESS_KEY:minioadmin}

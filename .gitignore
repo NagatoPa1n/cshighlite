@@ -22,3 +22,12 @@ render-worker/.env
 
 # logs from update-2d-replay.bat
 *.log
+
+# server upload bundle (contains deploy/.env)
+cshighlite-server.tar.gz
+_to_delete/
+cshighlite-update.tar.gz
+
+# backups of local settings (may hold keys)
+*.env.local-backup
+.env.*backup
