@@ -94,3 +94,13 @@ export const HIGHLIGHT_TONE: Record<HighlightType, string> = {
   SPECIAL: "special",
   CUSTOM: "special",
 };
+
+/** "18 January 2027" in the page's language, for Pro end dates. */
+export function longDate(iso: string, t: Dict): string {
+  return new Date(iso).toLocaleDateString(t.dateLocale, { day: "numeric", month: "long", year: "numeric" });
+}
+
+/** 25000 → "25 000" (space between thousands, as prices are written in Uzbekistan). */
+export function som(amount: number): string {
+  return String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}

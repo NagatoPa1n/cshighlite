@@ -37,6 +37,16 @@ public class User {
     @Column(nullable = false)
     private Plan plan = Plan.FREE;
 
+    /** End of paid Pro time. Null with plan PRO = Pro with no end date (given by hand). */
+    @Column(name = "pro_until")
+    private Instant proUntil;
+
+    /** The plan in effect now: PRO turns back into FREE once paid Pro time has run out. */
+    public Plan getPlan() {
+        if (plan == Plan.PRO && proUntil != null && !proUntil.isAfter(Instant.now())) return Plan.FREE;
+        return plan;
+    }
+
     @Column(name = "auto_import", nullable = false)
     private boolean autoImport = true;
 

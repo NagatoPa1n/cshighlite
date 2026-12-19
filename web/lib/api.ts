@@ -1,7 +1,7 @@
 import en from "./i18n/en";
 import ru from "./i18n/ru";
 import uz from "./i18n/uz";
-import type { CutRequest, Highlight, Match, Me, Render, RenderOptions, Replay } from "./types";
+import type { CutRequest, Highlight, Match, Me, PaymentConfig, PaymentOrder, Render, RenderOptions, Replay } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -139,4 +139,10 @@ export const api = {
   deleteRender: (id: string) => request<void>(`/renders/${id}`, { method: "DELETE" }),
   renders: () => request<Render[]>("/renders"),
   clips: () => request<Render[]>("/clips"),
+
+  paymentConfig: () => request<PaymentConfig>("/payments/config"),
+  /** Creates a Pro order and returns the Payme page to open. */
+  checkout: (months: number, lang: string) =>
+    request<{ orderId: number; url: string }>("/payments/checkout", { method: "POST", json: { provider: "payme", months, lang } }),
+  paymentOrder: (id: string | number) => request<PaymentOrder>(`/payments/orders/${id}`),
 };

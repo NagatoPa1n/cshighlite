@@ -9,7 +9,8 @@ public record AppProperties(
         Storage storage,
         Sync sync,
         Limits limits,
-        Render render) {
+        Render render,
+        Payments payments) {
 
     public record Faceit(String apiKey, String dataBaseUrl, String downloadBaseUrl) {}
 
@@ -22,4 +23,20 @@ public record AppProperties(
 
     /** End screen added to every rendered video. */
     public record Render(int outroSeconds, String siteUrl, boolean proCanHideOutro) {}
+
+    /**
+     * Pro subscription. proMonthTiyin: price of one month (25 000 so'm = 2 500 000 tiyin).
+     * Payme is switched on once merchantId and key are set.
+     */
+    public record Payments(long proMonthTiyin, int proDays, Payme payme) {}
+
+    /**
+     * Payme Business cashbox. key: the cashbox key (test key while test=true).
+     * ikpu/packageCode: tax codes for the fiscal receipt; leave empty if Payme did not ask for them.
+     */
+    public record Payme(String merchantId, String key, boolean test, String ikpu, String packageCode) {
+        public boolean enabled() {
+            return merchantId != null && !merchantId.isBlank() && key != null && !key.isBlank();
+        }
+    }
 }

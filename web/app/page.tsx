@@ -10,6 +10,7 @@ import { useI18n } from "@/lib/i18n";
 export default function Home() {
   const { t } = useI18n();
   const [signedIn, setSignedIn] = useState(false);
+  const [paymentsOpen, setPaymentsOpen] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [muted, setMuted] = useState(true);
   function toggleSound() {
@@ -22,6 +23,7 @@ export default function Home() {
 
   useEffect(() => {
     api.me().then(() => setSignedIn(true)).catch(() => setSignedIn(false));
+    api.paymentConfig().then((c) => setPaymentsOpen(c.payme)).catch(() => {});
   }, []);
 
   const userIcon = (
@@ -194,14 +196,18 @@ export default function Home() {
             <div className="plan-card pro">
               <div className="plan-top">
                 <h3>{t.landing.pro}</h3>
-                <span className="tag tag-ace">{t.landing.comingSoon}</span>
+                {!paymentsOpen && <span className="tag tag-ace">{t.landing.comingSoon}</span>}
               </div>
               <p className="plan-price"><b>25 000</b> {t.landing.perMonth}</p>
               <p className="muted">{t.landing.proSub}</p>
               <ul>
                 {t.landing.proList.map((x) => <li key={x}>{check("#ff5a00")}{x}</li>)}
               </ul>
-              <button type="button" className="btn btn-block" disabled>{t.landing.comingSoon}</button>
+              {signedIn ? (
+                <Link href="/pro" className="btn btn-block">{t.landing.goPro}</Link>
+              ) : (
+                <a href={signInUrl} className="btn btn-block">{t.landing.goPro}</a>
+              )}
             </div>
           </div>
         </section>

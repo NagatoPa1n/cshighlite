@@ -108,7 +108,7 @@ export default function FragmoviePage() {
         </div>
       </div>
 
-      {needsPro && <div className="alert alert-warn">{t.reel.needsPro}</div>}
+      {needsPro && <div className="alert alert-warn">{t.reel.needsPro} <Link href="/pro" className="alert-link">{t.pro.goPro} →</Link></div>}
       {error && <div className="alert alert-bad">{error}</div>}
 
       <div className="builder">

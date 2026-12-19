@@ -13,6 +13,24 @@ export interface Me {
   plan: "FREE" | "PRO";
   autoImport: boolean;
   lastSyncedAt: string | null;
+  /** End of paid Pro time; null when not Pro or Pro has no end date. */
+  proUntil: string | null;
+}
+
+export interface PaymentConfig {
+  payme: boolean;
+  proMonthSom: number;
+  proDays: number;
+}
+
+export interface PaymentOrder {
+  id: number;
+  status: "NEW" | "PAID" | "CANCELLED";
+  months: number;
+  amountSom: number;
+  paidAt: string | null;
+  plan: "FREE" | "PRO";
+  proUntil: string | null;
 }
 
 export interface Match {

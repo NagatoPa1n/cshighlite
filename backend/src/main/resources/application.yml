@@ -98,3 +98,15 @@ app:
     site-url: ${SITE_URL:nagatopa1n.github.io/cshighlite}
     # Pro users may send options.hideOutro=true to remove the end screen
     pro-can-hide-outro: ${PRO_CAN_HIDE_OUTRO:true}
+  payments:
+    # Pro: 25 000 so'm for 30 days (Payme counts in tiyin: 1 so'm = 100 tiyin)
+    pro-month-tiyin: ${PRO_MONTH_TIYIN:2500000}
+    pro-days: ${PRO_DAYS:30}
+    payme:
+      # From Payme Business > cashbox. Empty = the "Pay with Payme" button stays off.
+      merchant-id: ${PAYME_MERCHANT_ID:}
+      key: ${PAYME_KEY:}
+      # true = Payme test checkout (checkout.test.paycom.uz) and the test key
+      test: ${PAYME_TEST:true}
+      ikpu: ${PAYME_IKPU:}
+      package-code: ${PAYME_PACKAGE_CODE:}

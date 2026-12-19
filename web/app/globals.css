@@ -1545,3 +1545,30 @@ html[data-os="android"] .tabbar.has-pill::before { background: rgba(255, 90, 0, 
 .segmented button:active:not(:disabled) { transform: scale(0.95); }
 html[data-os="android"] .segmented.has-pill::before { border-radius: 16px; }
 @media (prefers-reduced-motion: reduce) { .segmented button:active:not(:disabled) { transform: none; } }
+
+/* ---------- Pro page and payment return ---------- */
+.pro-page { max-width: 620px; margin: 0 auto; }
+.pro-card {
+  display: flex; flex-direction: column; gap: 12px; padding: 28px; border-radius: var(--radius);
+  border: 1px solid var(--accent-line); background: linear-gradient(180deg, rgba(255, 90, 0, 0.1), var(--bg-raised) 55%);
+}
+.pro-card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pro-status { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-weight: 600; font-size: 0.9rem; }
+.pro-list { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.pro-list li { display: flex; align-items: center; gap: 10px; color: #fff; }
+.pro-pay { box-shadow: 0 8px 28px rgba(255, 90, 0, 0.35); }
+.pro-methods { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.pro-method { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--muted); font-size: 0.8rem; font-weight: 700; }
+.pro-method.payme { color: #33cccc; border-color: rgba(51, 204, 204, 0.45); }
+.pro-card .small { margin: 0; }
+.pro-result { align-items: center; text-align: center; padding: 44px 28px; margin-top: 24px; }
+.pro-result h1 { font-size: 2rem; margin: 0; }
+.pro-result p { margin: 0 0 8px; }
+.pro-result-icon {
+  width: 64px; height: 64px; border-radius: 50%; background: var(--accent); display: grid; place-items: center;
+  box-shadow: 0 0 0 10px rgba(255, 90, 0, 0.15); animation: pro-pop 0.5s cubic-bezier(0.34, 1.36, 0.5, 1);
+}
+@keyframes pro-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.sheet-pro { justify-content: center; }
+.alert-link { color: inherit; font-weight: 700; text-decoration: underline; margin-left: 4px; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .pro-result-icon { animation: none; } }

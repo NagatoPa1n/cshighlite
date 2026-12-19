@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
-import { timeAgo } from "@/lib/format";
+import { longDate, timeAgo } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useSlidePill, useSlidePillsIn } from "@/lib/useSlidePill";
 import type { Me } from "@/lib/types";
@@ -218,6 +218,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 </span>
                 {me.plan === "PRO" && <span className="plan">PRO</span>}
               </div>
+              <Link href="/pro" className={me.plan === "PRO" ? "btn btn-ghost btn-block sheet-pro" : "btn btn-block sheet-pro"}
+                    onClick={() => setAccountOpen(false)}>
+                {me.plan === "PRO"
+                  ? (me.proUntil ? t.pro.menuActive(longDate(me.proUntil, t)) : t.pro.activeForever)
+                  : t.pro.goPro}
+              </Link>
               <label className="toggle switch sheet-switch" title={t.matches.autoImportTitle}>
                 <input type="checkbox" role="switch" checked={me.autoImport} onChange={(e) => toggleAutoImport(e.target.checked)} />
                 <span>{t.matches.autoImport} <small>{t.matches.autoImportTitle}</small></span>

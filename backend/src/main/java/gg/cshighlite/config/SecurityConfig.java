@@ -24,6 +24,8 @@ import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 @EnableWebSecurity
 public class SecurityConfig {
 
+    private static final String PAYME_CALLBACK = "/api/payments/payme";
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                             ClientRegistrationRepository registrations,
@@ -45,6 +47,10 @@ public class SecurityConfig {
         http
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health", "/api/csrf", "/error").permitAll()
+                // Payme's server calls this; it signs in with its own Basic key (checked in PaymeController).
+                .requestMatchers(PAYME_CALLBACK).permitAll()
+                // Price and "is Payme on" for the landing page, also before sign-in.
+                .requestMatchers("/api/payments/config").permitAll()
                 .anyRequest().authenticated())
             .oauth2Login(login -> login
                 .authorizationEndpoint(ep -> ep.authorizationRequestResolver(resolver))
@@ -65,6 +71,7 @@ public class SecurityConfig {
                 .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler()))
             // The frontend reads the XSRF-TOKEN cookie and sends it back as the X-XSRF-TOKEN header.
             .csrf(csrf -> csrf
+                .ignoringRequestMatchers(PAYME_CALLBACK)
                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()));
 
