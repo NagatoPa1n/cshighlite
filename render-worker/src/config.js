@@ -22,9 +22,9 @@ export const config = {
   demoLoadMs: Number(env("DEMO_LOAD_SECONDS", "5")) * 1000,
   tickOffset: Number(env("TICK_OFFSET", "0")),
   videoEncoder: env("VIDEO_ENCODER", "h264_nvenc"),
-  // Encoder HLAE uses while CS2 records. NVENC (the NVIDIA chip) leaves the CPU free for the game,
-  // so recording runs faster than with x264. Follows VIDEO_ENCODER unless set.
-  recordEncoder: env("RECORD_ENCODER", env("VIDEO_ENCODER", "h264_nvenc") === "h264_nvenc" ? "h264_nvenc" : "libx264"),
+  // Encoder HLAE uses while CS2 records. x264 (CPU) by default: a test with h264_nvenc recorded slower
+  // (about 9.5 instead of 15 frames a second), because every frame then also has to go back to the GPU.
+  recordEncoder: env("RECORD_ENCODER", "libx264"),
   musicDir: path.join(ROOT, "music"),
   // Edge or Chrome, used headless to draw the video end screen (endscreen/endscreen.html)
   browserExe: env("BROWSER_EXE", "") || findBrowser(),
