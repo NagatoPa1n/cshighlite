@@ -22,11 +22,16 @@ export const config = {
   demoLoadMs: Number(env("DEMO_LOAD_SECONDS", "5")) * 1000,
   tickOffset: Number(env("TICK_OFFSET", "0")),
   videoEncoder: env("VIDEO_ENCODER", "h264_nvenc"),
+  // Encoder HLAE uses while CS2 records. NVENC (the NVIDIA chip) leaves the CPU free for the game,
+  // so recording runs faster than with x264. Follows VIDEO_ENCODER unless set.
+  recordEncoder: env("RECORD_ENCODER", env("VIDEO_ENCODER", "h264_nvenc") === "h264_nvenc" ? "h264_nvenc" : "libx264"),
   musicDir: path.join(ROOT, "music"),
   // Edge or Chrome, used headless to draw the video end screen (endscreen/endscreen.html)
   browserExe: env("BROWSER_EXE", "") || findBrowser(),
   // Voice chat subtitles: whisper.cpp's command line program and a multilingual model
   whisperExe: abs(env("WHISPER_EXE", "tools/whisper/whisper-cli.exe")),
+  // Optional GPU (CUDA) build of whisper.cpp: tried first when present, the CPU build above is the fallback.
+  whisperGpuExe: abs(env("WHISPER_GPU_EXE", "tools/whisper-cuda/whisper-cli.exe")),
   whisperModel: abs(env("WHISPER_MODEL", "tools/whisper/ggml-large-v3-turbo.bin")),
   // The demo parser built for Windows (update-2d-replay.bat): takes the players' clean voice out of demos
   parserExe: abs(env("PARSER_EXE", "tools/parser/cshl-parser.exe")),

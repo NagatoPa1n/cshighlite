@@ -15,8 +15,13 @@ const SPEC_MODE_IN_EYE = 2;
 
 /** HLAE settings, sent once after CS2 starts. HLAE runs its own copy of FFmpeg (tools/hlae/ffmpeg). */
 export async function setupRecording(cs2, fps = config.fps) {
+  // High-quality intermediate file: it is cut and encoded again later. NVENC: constant quality 16 at the
+  // fastest preset; x264: ultrafast CRF 16 (CPU, slower recording).
+  const codec = config.recordEncoder === "h264_nvenc"
+    ? "-c:v h264_nvenc -preset p1 -tune hq -rc constqp -qp 16"
+    : "-c:v libx264 -preset ultrafast -crf 16";
   await cs2.run(
-    `mirv_streams settings add ffmpeg cshl "-c:v libx264 -preset ultrafast -crf 16 -pix_fmt yuv420p {QUOTE}{AFX_STREAM_PATH}\\video.mp4{QUOTE}"`,
+    `mirv_streams settings add ffmpeg cshl "${codec} -pix_fmt yuv420p {QUOTE}{AFX_STREAM_PATH}\\video.mp4{QUOTE}"`,
   );
   await cs2.run(`mirv_streams record fps ${fps}`);
   cs2.recordFps = fps; // more frames take longer to record: the waits below scale with it

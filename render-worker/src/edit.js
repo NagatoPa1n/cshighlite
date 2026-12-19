@@ -57,7 +57,7 @@ function encoderArgs(video) {
   const maxrate = `${cap}M`;
   const bufsize = `${cap * 2}M`;
   return config.videoEncoder === "h264_nvenc"
-    ? ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "21", "-b:v", "0", "-maxrate", maxrate, "-bufsize", bufsize]
+    ? ["-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr", "-cq", "21", "-b:v", "0", "-maxrate", maxrate, "-bufsize", bufsize]
     : ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-maxrate", maxrate, "-bufsize", bufsize];
 }
 

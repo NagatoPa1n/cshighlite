@@ -88,7 +88,7 @@ export async function makeSubtitles({ rec, segment, options, pieces, size, bar, 
   ];
   if (mode === "en") args.push("-tr");
   try {
-    await run(config.whisperExe, args, { maxBuffer: 32 * 1024 * 1024, timeout: 10 * 60 * 1000 });
+    await transcribe(args);
   } catch (e) {
     log(`subtitles skipped: whisper failed: ${(e.stderr || e.message).toString().trim().split("\n").slice(-2).join(" ")}`);
     return null;
@@ -366,4 +366,20 @@ function assColor(hex) {
 /** Braces start ASS override codes and a backslash starts a tag: keep them as plain text. */
 function escape(text) {
   return String(text).replace(/\\/g, "\\​").replace(/[{}]/g, (c) => (c === "{" ? "(" : ")")).replace(/\n/g, " ");
+}
+
+/** GPU build first (seconds instead of half a minute per highlight); once it fails, the CPU build only. */
+let gpuWhisperBroken = false;
+async function transcribe(args) {
+  const opts = { maxBuffer: 32 * 1024 * 1024, timeout: 10 * 60 * 1000 };
+  if (!gpuWhisperBroken && config.whisperGpuExe && fs.existsSync(config.whisperGpuExe)) {
+    try {
+      await run(config.whisperGpuExe, args, opts);
+      return;
+    } catch (e) {
+      gpuWhisperBroken = true;
+      log(`GPU whisper failed, using the CPU build from now on: ${(e.stderr || e.message).toString().trim().split("\n").slice(-1)[0]}`);
+    }
+  }
+  await run(config.whisperExe, args, opts);
 }

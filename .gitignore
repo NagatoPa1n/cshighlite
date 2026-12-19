@@ -35,3 +35,4 @@ cshighlite-update.tar.gz
 web-src.tgz
 backend-src.tgz
 CSHighlite-logo*.png
+render-worker/tools/whisper-cuda/
