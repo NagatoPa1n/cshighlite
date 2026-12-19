@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
-import { useSlidePill } from "@/lib/useSlidePill";
+import { useSlidePill, useSlidePillsIn } from "@/lib/useSlidePill";
 import type { Me } from "@/lib/types";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { LogoMark } from "./Logo";
@@ -51,6 +51,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const tabRef = useRef<HTMLElement>(null);
   useSlidePill(sideRef, ".side-link.active", Boolean(me));
   useSlidePill(tabRef, ".tab.active", Boolean(me));
+  // Option bars on every page (format, camera, FPS, voice…): the orange pick slides too.
+  const mainRef = useRef<HTMLElement>(null);
+  useSlidePillsIn(mainRef, ".segmented", "button.on", Boolean(me));
 
   // Close the account sheet when the page changes.
   useEffect(() => setAccountOpen(false), [pathname]);
@@ -169,7 +172,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
           </header>
-          <main className="page">{children}</main>
+          <main ref={mainRef} className="page">{children}</main>
         </div>
 
         {/* Phones: floating bottom tab bar (Liquid Glass on iPhone, One UI on Android). */}

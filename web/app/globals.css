@@ -1536,3 +1536,12 @@ html[data-os="android"] .tabbar.has-pill::before { background: rgba(255, 90, 0, 
   .tab.active svg, .side-link.active svg { animation: none; }
   .tab:active, .side-link:active, .lang-switch button:active { transform: none; }
 }
+
+/* Option bars (format, camera, FPS, voice…): the orange pick slides between choices */
+.segmented.has-pill { position: relative; isolation: isolate; }
+.segmented.has-pill::before { background: var(--accent); border-radius: 8px; box-shadow: 0 2px 12px rgba(255, 90, 0, 0.3); }
+.segmented.has-pill button.on { background: transparent; }
+.segmented button { transition: color 0.25s ease, background-color 0.2s ease, transform 0.12s ease; }
+.segmented button:active:not(:disabled) { transform: scale(0.95); }
+html[data-os="android"] .segmented.has-pill::before { border-radius: 16px; }
+@media (prefers-reduced-motion: reduce) { .segmented button:active:not(:disabled) { transform: none; } }
