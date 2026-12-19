@@ -127,9 +127,10 @@ export async function recordSegment(cs2, segment, outDir, options, tickRate = 64
   await applyVoice(cs2, segment, options);
   await sleep(500);
 
-  // About 8 s per second of play at 120 fps; slow motion records more frames (see recordFps).
-  const slower = Math.max(1, (cs2.recordFps ?? config.fps) / 120);
-  const done = cs2.waitForOutput(/CSHL_SEGMENT_DONE/, Math.max(120, seconds * 8 * slower) * 1000);
+  // HLAE records about 10-15 frames a second, so the wait follows the number of frames to record
+  // (motion blur and slow motion record more, see recordFps), with room for a slow PC.
+  const frames = seconds * (cs2.recordFps ?? config.fps);
+  const done = cs2.waitForOutput(/CSHL_SEGMENT_DONE/, Math.max(180, frames / 6) * 1000);
   await cs2.run("demo_resume");
   // Once more now that the demo plays (recording starts a second of play later).
   await follow();
