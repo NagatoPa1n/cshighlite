@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { useSlidePill } from "@/lib/useSlidePill";
 import type { Me } from "@/lib/types";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { LogoMark } from "./Logo";
@@ -46,6 +47,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const sideRef = useRef<HTMLElement>(null);
+  const tabRef = useRef<HTMLElement>(null);
+  useSlidePill(sideRef, ".side-link.active", Boolean(me));
+  useSlidePill(tabRef, ".tab.active", Boolean(me));
 
   // Close the account sheet when the page changes.
   useEffect(() => setAccountOpen(false), [pathname]);
@@ -124,7 +129,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <MeContext.Provider value={{ me, setMe }}>
       <div className="app">
-        <nav className="sidebar" aria-label={t.common.main}>
+        <nav ref={sideRef} className="sidebar" aria-label={t.common.main}>
           <Link href="/matches" className="sidebar-logo" aria-label={t.common.home}><LogoMark /></Link>
           {NAV.map((item) => (
             <Link
@@ -168,7 +173,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Phones: floating bottom tab bar (Liquid Glass on iPhone, One UI on Android). */}
-        <nav className="tabbar" aria-label={t.common.main}>
+        <nav ref={tabRef} className="tabbar" aria-label={t.common.main}>
           {NAV.map((item) => (
             <Link
               key={item.href}

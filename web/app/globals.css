@@ -1491,3 +1491,48 @@ body { background: radial-gradient(ellipse at 80% 0%, rgba(255, 90, 0, 0.10), tr
 .plan-price { margin: 4px 0 2px; color: var(--quiet); font-size: 0.95rem; }
 .plan-price b { font-family: var(--font-display); font-size: 2.2rem; color: #fff; margin-right: 4px; letter-spacing: 0.01em; }
 @media (min-width: 1100px) { .skin-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+/* ---------- Sliding highlight: sidebar, phone tab bar, EN/RU/UZ ----------
+   The bar's ::before is one pill that glides to the active item (set by useSlidePill).
+   Until the script has measured, the items keep their own active background. */
+.tabbar.has-pill { isolation: isolate; } /* stays fixed: a fixed bar already holds its pill */
+.sidebar.has-pill, .lang-switch.has-pill { position: relative; isolation: isolate; }
+.has-pill::before {
+  content: ""; position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none;
+  width: var(--pill-w); height: var(--pill-h);
+  transform: translate(var(--pill-x), var(--pill-y));
+}
+.has-pill > * { position: relative; z-index: 1; }
+.pill-ready::before {
+  transition: transform 0.42s cubic-bezier(0.34, 1.36, 0.5, 1), width 0.42s cubic-bezier(0.34, 1.36, 0.5, 1),
+              height 0.3s ease, background-color 0.3s ease;
+}
+
+/* EN · RU · UZ */
+.lang-switch.has-pill::before { background: var(--accent); border-radius: 999px; box-shadow: 0 2px 10px rgba(255, 90, 0, 0.35); }
+.lang-switch.has-pill button.on { background: transparent; }
+.lang-switch button { transition: color 0.25s ease; }
+
+/* Computer sidebar */
+.sidebar.has-pill::before { background: var(--bg-hover); border-radius: 12px; box-shadow: inset 3px 0 0 var(--accent); }
+.sidebar.has-pill .side-link.active { background: transparent; }
+.side-link { transition: color 0.2s ease, background-color 0.2s ease; }
+
+/* Phone tab bar */
+.tabbar.has-pill::before { background: rgba(255, 255, 255, 0.1); border-radius: 27px; }
+.tabbar.has-pill .tab.active { background: transparent; box-shadow: none; }
+.tab { transition: color 0.25s ease; }
+html[data-os="ios"] .tabbar.has-pill::before { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+html[data-os="android"] .tabbar.has-pill::before { background: rgba(255, 90, 0, 0.18); border-radius: 26px; }
+
+/* Icon pops when its tab becomes active; buttons press in when tapped */
+@keyframes nav-pop { 0% { transform: scale(1); } 40% { transform: scale(1.22) translateY(-2px); } 100% { transform: scale(1); } }
+.tab.active svg, .side-link.active svg { animation: nav-pop 0.42s cubic-bezier(0.34, 1.36, 0.5, 1); }
+.tab:active, .side-link:active, .lang-switch button:active { transform: scale(0.94); }
+.tab, .side-link, .lang-switch button { transition-property: color, background-color, transform; transition-duration: 0.25s, 0.2s, 0.12s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pill-ready::before { transition: none; }
+  .tab.active svg, .side-link.active svg { animation: none; }
+  .tab:active, .side-link:active, .lang-switch button:active { transform: none; }
+}
