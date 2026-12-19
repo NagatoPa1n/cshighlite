@@ -218,6 +218,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 {rescanning ? t.matches.rescanning : t.matches.rescan}
               </button>
               {sheetNote && <p className="muted small sheet-note">{sheetNote}</p>}
+              {/* Sunday case link: hidden until the new design is ready */}
               <div className="sheet-row">
                 <span className="field-label">{t.common.language}</span>
                 <LanguageSwitcher />

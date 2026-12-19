@@ -180,6 +180,7 @@ export default function Home() {
           <div className="plans">
             <div className="plan-card">
               <h3>{t.landing.free}</h3>
+              <p className="plan-price"><b>0</b> {t.landing.perMonth}</p>
               <p className="muted">{t.landing.freeSub}</p>
               <ul>
                 {t.landing.freeList.map((x) => <li key={x}>{check("#32d583")}{x}</li>)}
@@ -195,6 +196,7 @@ export default function Home() {
                 <h3>{t.landing.pro}</h3>
                 <span className="tag tag-ace">{t.landing.comingSoon}</span>
               </div>
+              <p className="plan-price"><b>25 000</b> {t.landing.perMonth}</p>
               <p className="muted">{t.landing.proSub}</p>
               <ul>
                 {t.landing.proList.map((x) => <li key={x}>{check("#ff5a00")}{x}</li>)}

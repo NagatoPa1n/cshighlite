@@ -31,3 +31,5 @@ cshighlite-update.tar.gz
 # backups of local settings (may hold keys)
 *.env.local-backup
 .env.*backup
+
+web-src.tgz

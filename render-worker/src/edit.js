@@ -83,7 +83,11 @@ export async function joinTakes(takes, outDir) {
     const len = recorded[i].toFixed(3);
     const speed = speeds[i];
     const fast = speed !== 1;
-    chains.push(`[${2 * i}:v]setpts=${fast ? `(PTS-STARTPTS)/${speed}` : "PTS-STARTPTS"}[v${i}]`);
+    // freezeAt: the picture holds its frame from there to the end of the take (the sound runs on).
+    const freeze = t.freezeAt > 0 && t.freezeAt < recorded[i] - 0.02
+      ? `trim=0:${t.freezeAt.toFixed(3)},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=${(recorded[i] - t.freezeAt).toFixed(3)},`
+      : "";
+    chains.push(`[${2 * i}:v]${freeze}setpts=${fast ? `(PTS-STARTPTS)/${speed}` : "PTS-STARTPTS"}[v${i}]`);
     chains.push(`[${2 * i + 1}:a]aresample=48000,apad,atrim=0:${len},asetpts=PTS-STARTPTS${fast ? `,atempo=${speed}` : ""}[a${i}]`);
     pairs += `[v${i}][a${i}]`;
   });

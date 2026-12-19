@@ -246,11 +246,23 @@ export default function MatchRoomPage() {
           </aside>
 
           {/* Phones: the render button stays at the bottom of the screen. */}
+          {notice && (
+            <div className="render-bar-toast" role="status">
+              {notice} <Link href="/fragmovie">{t.room.openBuilder}</Link>
+            </div>
+          )}
           <div className="render-bar">
             <span className="render-bar-text">
               <b>{t.room.selectedN(selected.size)}</b>
               <span>{options.format} · {t.opts.camerasShort[options.camera]} · {t.opts.qualitiesShort[options.quality]} · {t.opts.styles[options.style ?? "clean"] ?? ""}</span>
             </span>
+            <button className="btn btn-outline render-bar-reel" onClick={toFragmovie} disabled={selected.size === 0}
+                    aria-label={t.room.addToReel} title={t.room.addToReel}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="2" /><path d="M2 9h20M7 4v5M12 4v5M17 4v5" />
+              </svg>
+              + {t.nav.reelShort}
+            </button>
             <button className="btn" onClick={renderClips} disabled={submitting || selected.size === 0}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M7 5l12 7-12 7z" /></svg>
               {submitting ? t.common.starting : t.room.renderShort}

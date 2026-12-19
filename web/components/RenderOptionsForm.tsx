@@ -320,32 +320,19 @@ export default function RenderOptionsForm({ value, onChange, fragmovie, section 
     </label>
   );
 
-  // Same order as the design; everything else sits under "More options".
+  // Same order as the design. Nothing is folded away: clips show every setting, like Highlite Reels.
   const main = fragmovie
     ? [format, camera, quality, fps, look, grade, music, transition, slow, voice, subtitles]
-    : [format, camera, look, quality, fps, voice, subtitles, slow, killfeed];
-  const more = fragmovie ? [] : [grade];
-  const hasMore = more.length > 0 || section === "all";
+    : [format, camera, look, grade, quality, fps, voice, subtitles, slow, killfeed];
 
   return (
     <div className="options">
       {main}
-      {hasMore && (
-      <details className="more-options">
-        <summary>
-          {o.more}
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-        </summary>
-        <div className="options">
-          {more}
-          {section === "all" && (
-            <fieldset className="toggles switches">
-              <legend className="field-label">{o.effects}</legend>
-              {effects}
-            </fieldset>
-          )}
-        </div>
-      </details>
+      {section === "all" && (
+        <fieldset className="options-effects">
+          <legend className="field-label">{o.effects}</legend>
+          <div className="toggles switches effects-grid">{effects}</div>
+        </fieldset>
       )}
     </div>
   );

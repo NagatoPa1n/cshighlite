@@ -46,6 +46,8 @@ export async function applyView(cs2, options) {
   const killfeed = options?.killfeed !== false;
   await cs2.run(`cl_drawhud ${hideHud && !killfeed ? 0 : 1}`);
   await cs2.run(`cl_draw_only_deathnotices ${hideHud && killfeed ? 1 : 0}`);
+  // The round-end panel (VICTORY banner, player cards, damage report) is not part of the HUD above.
+  await cs2.run(`cl_disable_round_end_report ${hideHud ? 1 : 0}`).catch(() => {});
   await cs2.run(`mirv_deathmsg lifetime ${killfeed ? "default" : 0}`).catch(() => {});
 }
 
@@ -157,6 +159,8 @@ export async function recordHighlight(cs2, segment, outDir, options, tickRate = 
     const takes = [];
     for (const [i, shot] of shots.entries()) {
       const take = await recordSegment(cs2, { ...segment, ...shot }, path.join(outDir, `shot-${i + 1}`), options, tickRate);
+      // Through a victim's eyes: the picture stops at the death (see FREEZE_AT in shots.js).
+      if (shot.freezeTick) take.freezeAt = Math.max(0, (shot.freezeTick - shot.startTick) / tickRate);
       // Shots through an enemy's eyes play a little faster. Replays after the player's POV keep that
       // speed all the way (no slow motion on them: the player's own kills already had it).
       if (shot.pov !== segment.playerName) {

@@ -25,10 +25,35 @@ export default function ClipActions({ render, compact = false }: { render: Rende
   const [copied, setCopied] = useState(false);
   const [canNativeShare, setCanNativeShare] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  // iPhone/iPad: Safari saves downloads to Files, not Photos, and the share sheet only opens straight
+  // from a tap (not after a long download). So there the video is fetched ahead of time and the button
+  // opens the share sheet with the file, where "Save Video" puts it in Photos.
+  const [isIos, setIsIos] = useState(false);
+  const [ready, setReady] = useState<File | null>(null);
 
   useEffect(() => {
     setCanNativeShare(typeof navigator !== "undefined" && typeof navigator.share === "function");
+    setIsIos(/iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
   }, []);
+
+  const readyUrl = render.status === "DONE" ? render.videoUrl : null;
+  const readyTitle = render.title || t.share.defaultTitle;
+  useEffect(() => {
+    if (!isIos || compact || !readyUrl || typeof navigator.canShare !== "function") return;
+    let gone = false;
+    fetch(readyUrl)
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((b) => {
+        if (gone || !b) return;
+        const f = new File([b], fileName(readyTitle), { type: "video/mp4" });
+        if (navigator.canShare({ files: [f] })) setReady(f);
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [isIos, compact, readyUrl, readyTitle]);
 
   // Close the share menu on outside click or Escape.
   useEffect(() => {
@@ -52,6 +77,14 @@ export default function ClipActions({ render, compact = false }: { render: Rende
 
   async function shareFile(): Promise<boolean> {
     if (typeof navigator === "undefined" || !navigator.canShare) return false;
+    if (ready) {
+      try {
+        await navigator.share({ files: [ready], title, text });
+      } catch (e) {
+        if ((e as Error).name !== "AbortError") throw e;
+      }
+      return true;
+    }
     // Ask with an empty file first so we don't download a big video for nothing.
     const probe = new File([], "clip.mp4", { type: "video/mp4" });
     if (!navigator.canShare({ files: [probe] })) return false;
@@ -113,6 +146,22 @@ export default function ClipActions({ render, compact = false }: { render: Rende
   }
 
   function download() {
+    if (isIos) {
+      if (ready) {
+        setHint(t.share.iosSaveHint);
+        navigator.share({ files: [ready], title }).catch(() => {});
+        return;
+      }
+      if (compact) {
+        // Cards don't load the video ahead: the video page does, with Save to Photos.
+        window.location.href = `/renders/${render.id}`;
+        return;
+      }
+      if (typeof navigator.canShare === "function") {
+        setHint(t.share.iosPreparing);
+        return;
+      }
+    }
     const a = document.createElement("a");
     a.href = render.downloadUrl ?? videoUrl;
     a.download = fileName(title);
