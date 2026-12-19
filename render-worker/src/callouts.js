@@ -138,6 +138,8 @@ export const COMMON_CALLOUTS = [
   { say: "ТРЕЙД", heard: ["трейд", "трэйд"], keep: true },
   { say: "ДРОП", heard: ["дроп"], keep: true },
   { say: "ПУШ", heard: ["пуш"], keep: true },
+  // "Бейк" is how players say and Whisper writes "fake" (a fake push).
+  { say: "ФЕЙК", heard: ["фейк", "фэйк", "бейк", "бэйк", "fake"] },
   { say: "БОМБА", heard: ["бомба", "бомбу", "бомбе", "бомбой", "си четыре", "c4"], keep: true },
   { say: "СИ ТИ", heard: ["си ти", "сити", "кт спавн", "ct spawn"] },
 ];
