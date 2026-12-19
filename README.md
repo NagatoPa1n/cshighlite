@@ -1,5 +1,7 @@
 # CsHighlite — CS2 highlights from FACEIT matches
 
+**Website: [cshighlite.uz](https://cshighlite.uz)** — make CS2 highlight clips and Highlite Reels from your FACEIT matches.
+
 Phase 1 code: **Next.js website** + **Spring Boot backend** + **Go demo parser** + local infrastructure.
 Players sign in with FACEIT, their matches are imported automatically, demos are
 parsed, and highlights (aces, 4Ks, clutches, special kills) are scored and stored.
