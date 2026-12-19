@@ -153,7 +153,7 @@ const en = {
     featuresTitle: "Everything for your highlights",
     featuresSub: "Made for CS2 and FACEIT, from the demo to the share button.",
     featureList: [
-      { title: "Clips in 16:9 and 9:16", text: "Your POV, the enemy's view, a killcam, or your POV followed by every kill replayed. Up to 2K 120 fps." },
+      { title: "Clips in 16:9 and 9:16", text: "Your POV, the enemy's view, a killcam, or your POV followed by every kill replayed. Up to 2K 60 fps." },
       { title: "Highlite Reels", text: "7 looks from Cinematic to Rush: speed ramps, beat cuts, hit flash, kill counter." },
       { title: "2D replay", text: "Watch any round from above and cut your own clip from the timeline." },
       { title: "Voice chat subtitles", text: "What your team said, with names. Original, English, Russian or Uzbek." },
@@ -163,7 +163,7 @@ const en = {
     pricingSub: "Start free. Go Pro when you want more.",
     free: "Free",
     freeSub: "Everything you need",
-    freeList: ["No daily limit right now", "Up to 2K and 120 fps", "Highlite Reels and 2D replay", "CSHighlite end screen"],
+    freeList: ["No daily limit right now", "Up to 2K and 60 fps", "Highlite Reels and 2D replay", "CSHighlite end screen"],
     startFree: "Start free",
     pro: "Pro",
     comingSoon: "Coming soon",

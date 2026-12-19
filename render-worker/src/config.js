@@ -40,6 +40,12 @@ export const QUEUES = { jobs: "render.jobs", events: "render.events" };
 /** Quality choices on the website: landscape size of the recording and the final video. */
 const QUALITIES = { hd: [1280, 720], fhd: [1920, 1080], "2k": [2560, 1440] };
 const FPS_CHOICES = [60, 90, 120];
+/**
+ * Highest frame rate of the finished video. iPhone Photos treats saved videos above 60 fps as
+ * Slo-mo and plays their middle slowed down, so 90/120 fps are off for now. The game can still be
+ * recorded faster (motion blur, slow motion); only the final file is capped.
+ */
+const MAX_OUT_FPS = 60;
 
 /**
  * Size and frame rate for one job, from the options picked on the website.
@@ -49,7 +55,8 @@ const FPS_CHOICES = [60, 90, 120];
  */
 export function videoSettings(options) {
   const quality = QUALITIES[options?.quality];
-  const fps = FPS_CHOICES.includes(Number(options?.fps)) ? Number(options.fps) : config.fps;
+  const asked = FPS_CHOICES.includes(Number(options?.fps)) ? Number(options.fps) : config.fps;
+  const fps = Math.min(asked, MAX_OUT_FPS);
   const record = quality ?? [config.width, config.height];
   const [w, h] = quality ?? [1920, 1080];
   const out = options?.format === "9:16" ? [h, w] : [w, h];

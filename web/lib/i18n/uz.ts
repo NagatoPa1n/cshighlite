@@ -152,7 +152,7 @@ const uz: Dict = {
     featuresTitle: "Haylaytlaringiz uchun hammasi",
     featuresSub: "CS2 va FACEIT uchun: demodan ulashish tugmasigacha.",
     featureList: [
-      { title: "16:9 va 9:16 kliplar", text: "Oʻz koʻzingiz, raqib koʻzi, killkam yoki har bir kill takrori bilan. 2K 120 fps gacha." },
+      { title: "16:9 va 9:16 kliplar", text: "Oʻz koʻzingiz, raqib koʻzi, killkam yoki har bir kill takrori bilan. 2K 60 fps gacha." },
       { title: "Highlite Reels", text: "Cinematic'dan Rush'gacha 7 uslub: tezlashish, bitga kesish, chaqnash, kill hisoblagich." },
       { title: "2D takror", text: "Istalgan raundni yuqoridan koʻring va oʻz klipingizni kesing." },
       { title: "Ovozli chat subtitrlari", text: "Jamoangiz nima degani, ismlar bilan. Asl, ingliz, rus yoki oʻzbek tilida." },
@@ -162,7 +162,7 @@ const uz: Dict = {
     pricingSub: "Bepul boshlang. Koʻproq kerak boʻlsa — Pro.",
     free: "Bepul",
     freeSub: "Kerakli hamma narsa",
-    freeList: ["Hozircha kunlik limit yoʻq", "2K va 120 fps gacha", "Highlite Reels va 2D takror", "Oxirida CSHighlite ekrani"],
+    freeList: ["Hozircha kunlik limit yoʻq", "2K va 60 fps gacha", "Highlite Reels va 2D takror", "Oxirida CSHighlite ekrani"],
     startFree: "Bepul boshlash",
     pro: "Pro",
     comingSoon: "Tez kunda",

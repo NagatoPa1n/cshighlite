@@ -1,14 +1,18 @@
 "use client";
 
+import { useEffect } from "react";
 import { useI18n } from "@/lib/i18n";
 import type { RenderOptions } from "@/lib/types";
+
+/** Highest frame rate offered for now (see the fps buttons). */
+export const MAX_FPS = 60;
 
 export const DEFAULT_CLIP_OPTIONS: RenderOptions = {
   format: "16:9",
   camera: "pov",
   killfeed: true,
   quality: "fhd",
-  fps: 120,
+  fps: 60,
   slowMotion: "off",
   hideHud: false,
   voice: "team",
@@ -94,6 +98,11 @@ export default function RenderOptionsForm({ value, onChange, fragmovie, section 
   const { t } = useI18n();
   const o = t.opts;
   const set = (changes: Partial<RenderOptions>) => onChange({ ...value, ...changes });
+
+  // Settings saved before 90/120 fps were switched off come back as 60 fps.
+  useEffect(() => {
+    if (value.fps > MAX_FPS) onChange({ ...value, fps: MAX_FPS });
+  }, [value, onChange]);
   // Changing one cinematic setting by hand turns the style into "Custom".
   const setLook = (changes: Partial<RenderOptions>) => set({ ...changes, style: "custom" });
   const styles = fragmovie ? REEL_STYLES : CLIP_STYLES;
@@ -209,11 +218,16 @@ export default function RenderOptionsForm({ value, onChange, fragmovie, section 
     <div className="field" key="fps">
       <span className="field-label">{o.frameRate}</span>
       <div className="segmented">
-        {([60, 90, 120] as const).map((v) => (
-          <button key={v} type="button" className={value.fps === v ? "on" : ""} onClick={() => set({ fps: v })}>
-            {v} fps
-          </button>
-        ))}
+        {([60, 90, 120] as const).map((v) => {
+          // 90/120 fps are off for now: iPhone saves videos above 60 fps as Slo-mo.
+          const blocked = v > MAX_FPS;
+          return (
+            <button key={v} type="button" className={!blocked && value.fps === v ? "on" : ""} disabled={blocked}
+                    title={blocked ? t.common.soon : undefined} onClick={() => set({ fps: v })}>
+              {v} fps{blocked && <span className="soon-badge">{t.common.soon}</span>}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
