@@ -15,6 +15,7 @@ import { log } from "./log.js";
 import { translateLines } from "./translate.js";
 import { demoVoice, voiceInRecording } from "./voice.js";
 import { fixCallouts } from "./callouts.js";
+import { hideSwearing } from "./profanity.js";
 
 const run = promisify(execFile);
 const MODES = ["original", "en", "ru", "uz"];
@@ -129,6 +130,9 @@ export async function makeSubtitles({ rec, segment, options, pieces, size, bar, 
   if (mode === "ru" && language !== "ru") {
     lines = lines.map((l) => ({ ...l, text: fixCallouts(l.text, segment?.mapName) }));
   }
+
+  // Swear words with one letter hidden ("с*ка"): see profanity.js.
+  lines = lines.map((l) => ({ ...l, text: hideSwearing(l.text) }));
 
   // Slow motion stretches the part: move the lines with it.
   lines = lines.map((l) => ({ ...l, from: mapTime(pieces, l.from), to: mapTime(pieces, l.to) }));
