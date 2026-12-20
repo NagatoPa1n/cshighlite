@@ -1,7 +1,7 @@
 import en from "./i18n/en";
 import ru from "./i18n/ru";
 import uz from "./i18n/uz";
-import type { AdminPaymentOrder, CutRequest, Highlight, Match, Me, PaymentConfig, PaymentOrder, Render, RenderOptions, Replay } from "./types";
+import type { AdminPaymentOrder, AdminStats, CutRequest, Highlight, Match, Me, PaymentConfig, PaymentOrder, Render, RenderOptions, Replay } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -151,6 +151,7 @@ export const api = {
   /** The user's Click payment still being checked, or undefined. */
   waitingOrder: () => request<PaymentOrder | undefined>("/payments/orders/waiting"),
   adminPayments: () => request<AdminPaymentOrder[]>("/admin/payments"),
+  adminStats: (days = 30) => request<AdminStats>(`/admin/stats?days=${days}`),
   adminConfirm: (id: number) => request<AdminPaymentOrder>(`/admin/payments/${id}/confirm`, { method: "POST" }),
   adminReject: (id: number) => request<AdminPaymentOrder>(`/admin/payments/${id}/reject`, { method: "POST" }),
 };

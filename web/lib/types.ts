@@ -187,3 +187,16 @@ export interface AdminPaymentOrder {
   cancelledAt: string | null;
   reviewedBy: string | null;
 }
+
+/** The owner's website numbers (/admin/stats). */
+export interface AdminStats {
+  today: { views: number; visitors: number };
+  week: { views: number; visitors: number };
+  month: { views: number; visitors: number };
+  days: { day: string; views: number; visitors: number; signups: number; renders: number }[];
+  sources: { name: string; count: number }[];
+  pages: { name: string; count: number }[];
+  usersTotal: number;
+  rendersTotal: number;
+  proUsers: number;
+}

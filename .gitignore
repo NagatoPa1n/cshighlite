@@ -38,3 +38,4 @@ CSHighlite-logo*.png
 render-worker/tools/whisper-cuda/
 click-backend.tgz
 backend-faceit.tgz
+stats-backend.tgz

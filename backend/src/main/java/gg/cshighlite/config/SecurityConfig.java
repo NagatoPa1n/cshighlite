@@ -51,6 +51,8 @@ public class SecurityConfig {
                 .requestMatchers(PAYME_CALLBACK).permitAll()
                 // Price and "is Payme on" for the landing page, also before sign-in.
                 .requestMatchers("/api/payments/config").permitAll()
+                // Website visit counting (StatsController), also before sign-in.
+                .requestMatchers(gg.cshighlite.stats.StatsController.VISIT).permitAll()
                 .anyRequest().authenticated())
             .oauth2Login(login -> login
                 .authorizationEndpoint(ep -> ep.authorizationRequestResolver(resolver))
@@ -71,7 +73,7 @@ public class SecurityConfig {
                 .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler()))
             // The frontend reads the XSRF-TOKEN cookie and sends it back as the X-XSRF-TOKEN header.
             .csrf(csrf -> csrf
-                .ignoringRequestMatchers(PAYME_CALLBACK)
+                .ignoringRequestMatchers(PAYME_CALLBACK, gg.cshighlite.stats.StatsController.VISIT)
                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()));
 

@@ -225,6 +225,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   : t.pro.goPro}
               </Link>
               {me.admin && (
+                <Link href="/admin/stats" className="btn btn-ghost btn-block" onClick={() => setAccountOpen(false)}>
+                  {t.pro.statsMenu}
+                </Link>
+              )}
+              {me.admin && (
                 <Link href="/admin/payments" className="btn btn-ghost btn-block" onClick={() => setAccountOpen(false)}>
                   {t.pro.adminMenu}
                 </Link>
