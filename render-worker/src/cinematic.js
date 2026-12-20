@@ -76,10 +76,13 @@ export function killCountPicture(n, png, size) {
   return screenshot("killcount.html", { n }, png, size, { transparent: true });
 }
 
-/** CSHighlite brand mark (top right) over every play. feed: the CS2 kill feed is shown. Transparent PNG. */
-export function watermarkPicture(feed, bar, png, size) {
+/**
+ * CSHighlite brand mark (top right) over every play. hud: the CS2 HUD is shown (its team bar fills
+ * the top of a 9:16 video, so the mark goes under it). Transparent PNG.
+ */
+export function watermarkPicture(hud, bar, png, size) {
   if (fs.existsSync(png)) return png;
-  return screenshot("watermark.html", { feed, bar: Math.round((bar * 1080) / Math.min(size[0], size[1])) }, png, size, { transparent: true });
+  return screenshot("watermark.html", { hud, bar: Math.round((bar * 1080) / Math.min(size[0], size[1])) }, png, size, { transparent: true });
 }
 
 /* ---------- speed: slow motion and speed ramps ---------- */

@@ -41,7 +41,7 @@
   document.getElementById("frame").className = "frame " + (vertical ? "tall" : "wide");
   const bar = Number(d.bar) || 0; // black bar height in page pixels: stay below it
   // Always the top right corner, just inside the black bar when there is one.
-  const markTop = (vertical ? 250 : 36) + bar; // 9:16: below Instagram/TikTok top bar (title, camera)
+  const markTop = (vertical ? (d.hud ? 400 : 250) : 36) + bar; // 9:16: below the Instagram/TikTok top bar (title, camera), and below the CS2 team bar when the HUD is on
   document.getElementById("mark").style.top = markTop + "px";
 </script>
 </body>
