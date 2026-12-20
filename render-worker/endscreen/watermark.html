@@ -5,8 +5,8 @@
 <title>CSHighlite watermark</title>
 <!--
   Brand mark laid over every play of a video: the CSHighlite logo, name and site.
-  Drawn on a transparent background by headless Edge/Chrome. Top right, kept clear of the CS2 kill
-  feed when it is shown (wide videos only: 9:16 crops it away), of the kill counter and of the black bars.
+  Drawn on a transparent background by headless Edge/Chrome. Top right corner, below the black bar
+  when there is one.
   Preview: watermark.html#{"feed":true,"bar":0}
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -40,9 +40,8 @@
   const vertical = window.innerHeight > window.innerWidth;
   document.getElementById("frame").className = "frame " + (vertical ? "tall" : "wide");
   const bar = Number(d.bar) || 0; // black bar height in page pixels: stay below it
-  // Wide video with the kill feed on: it fills the top right corner (and the kill counter sits just
-  // under it), so go below both.
-  const markTop = (vertical ? 150 : (d.feed ? 450 : 36)) + bar;
+  // Always the top right corner, just inside the black bar when there is one.
+  const markTop = (vertical ? 150 : 36) + bar;
   document.getElementById("mark").style.top = markTop + "px";
 </script>
 </body>
