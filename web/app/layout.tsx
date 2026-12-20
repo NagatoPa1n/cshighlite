@@ -33,12 +33,23 @@ async function currentOs(): Promise<"ios" | "android" | "other"> {
   return "other";
 }
 
+/** Tells Google the site and its Instagram belong together. */
+const ORG_LD = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "CSHighlite",
+  url: "https://cshighlite.uz",
+  logo: "https://cshighlite.uz/icon-512.png",
+  sameAs: ["https://www.instagram.com/cshighliteuz/", "https://github.com/NagatoPa1n/cshighlite"],
+});
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await currentLocale();
   const os = await currentOs();
   return (
     <html lang={locale} data-os={os}>
       <body>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ORG_LD }} />
         <I18nProvider initial={locale}>{children}</I18nProvider>
       </body>
     </html>

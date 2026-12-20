@@ -1611,3 +1611,9 @@ html[data-os="android"] .segmented.has-pill::before { border-radius: 16px; }
   .admin-pay-actions { width: 100%; }
   .admin-pay-actions .btn { flex: 1; }
 }
+
+/* Instagram links */
+.foot-links { display: inline-flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.foot-ig { display: inline-flex; align-items: center; gap: 6px; }
+.foot-ig:hover { color: #fff; }
+.sheet-ig { gap: 8px; }
