@@ -136,6 +136,7 @@ export async function makeSubtitles({ rec, segment, options, pieces, size, bar, 
 
   // Slow motion stretches the part: move the lines with it.
   lines = lines.map((l) => ({ ...l, from: mapTime(pieces, l.from), to: mapTime(pieces, l.to) }));
+  lines = spread(lines);
   const file = `${base}.ass`;
   fs.writeFileSync(file, toAss(lines, size, bar));
   log(`subtitles: ${lines.length} line(s) in part ${index + 1} from ${source} (${language || "?"} → ${mode})`);
@@ -150,8 +151,10 @@ const PAD_AFTER = 0.5;
 const JOIN_GAP = 0.6; // mic stretches closer than this are one piece
 const SILENCE = 2.0; // silence put between pieces: Whisper starts a new line for each
 const LEAD = 0.3; // silence before each piece, so a short word at its very start is not clipped
-const TARGET_PEAK = 0.85; // each piece is made this loud: quiet mics ("кт" said softly) were too quiet for Whisper
-const MAX_GAIN = 30;
+// Each piece is raised to this level: quiet mics ("кт" said softly) were too quiet for Whisper. Not to
+// full scale: very loud audio makes Whisper write as if shouted (ALL CAPS, words run together).
+const TARGET_PEAK = 0.5;
+const MAX_GAIN = 12;
 const MAX_LINE_SECONDS = 6;
 const LINE_CHARS = 48;
 const LANGUAGE_SECONDS = 6; // speech needed before a part's detected language is trusted for the next parts
@@ -333,6 +336,7 @@ const norm = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\
 export function clean(text) {
   let t = String(text ?? "").replace(/[♪♫]/g, "").replace(/\s+/g, " ").trim();
   if (!t || /^[[(].*[\])]$/.test(t)) return "";
+  t = unglue(normalCase(t));
   // "- Go. - Go." (Whisper writing one phrase as a dialogue): dashes off, then repeats out below.
   t = t.replace(/(^|\s)-\s+/g, "$1").trim();
   // The same sentence twice in a row: once.
@@ -343,6 +347,54 @@ export function clean(text) {
   const n = norm(t);
   if (!n || HALLUCINATIONS.some((h) => n.includes(h))) return "";
   return t;
+}
+
+const MAX_ON_SCREEN = 2; // lines shown at once; more people talking at once wait their turn
+const MIN_LINE = 1.0; // seconds a line stays at least (longer lines longer, see spread)
+
+/**
+ * Several players talking at the same moment gave a stack of four lines for under a second. Each line
+ * now stays long enough to read (about 0.06 s a letter, 1-3.5 s), at most two at once; a later one
+ * waits until a place is free (never more than 2 s late).
+ */
+export function spread(lines) {
+  const out = [];
+  for (const l of [...lines].sort((a, b) => a.from - b.from)) {
+    const need = Math.min(3.5, Math.max(MIN_LINE, l.text.length * 0.06));
+    let from = l.from;
+    const showing = out.filter((o) => o.to > from).sort((a, b) => a.to - b.to);
+    if (showing.length >= MAX_ON_SCREEN) from = showing[showing.length - MAX_ON_SCREEN].to;
+    if (from - l.from > 2) continue; // too late to still belong to what is on screen
+    out.push({ ...l, from, to: Math.max(l.to, from + need) });
+  }
+  return out;
+}
+
+/**
+ * Whisper writes a line it hears as shouted in capitals ("ДАЙ МЕНЕ ПАСЬКО"): written normally, with a
+ * capital first letter. Callouts are put back in capitals afterwards (fixCallouts).
+ */
+export function normalCase(t) {
+  const letters = t.match(/\p{L}/gu) ?? [];
+  const upper = letters.filter((c) => c !== c.toLowerCase()).length;
+  if (letters.length < 4 || upper / letters.length < 0.7) return t;
+  const low = t.toLowerCase();
+  return low.replace(/\p{L}/u, (c) => c.toUpperCase());
+}
+
+// Callouts Whisper runs together with the word after them ("бконзапушёл" = "б кон запушёл",
+// "конадин" = "кон один"): a space is put back. Site letter + place, place + what happened there.
+const GLUED = [
+  // The site letter split off is the site ("Б кон"), so it is written as a capital.
+  [/(?<![\p{L}\p{N}])([аб])(?=(кон|мид|шорт|лонг|рамп|сайт|кт|тир|апс|запуш|пуш|выш|ид[уё]т|плент|двое|один|адин|трое))/giu, (m, site) => `${site.toUpperCase()} `],
+  [/(?<![\p{L}\p{N}])(кон|мид|шорт|лонг|кт)(?=(запуш|пуш|выш|ид[уё]т|ид|один|адин|два|двое|трое|чисто))/giu, "$1 "],
+  [/(?<![\p{L}\p{N}])адин(?![\p{L}\p{N}])/giu, "один"],
+];
+
+export function unglue(t) {
+  let out = t;
+  for (const [re, to] of GLUED) out = out.replace(re, to);
+  return out;
 }
 
 /** The same text in back-to-back lines (Whisper repeating itself across pieces): keep the first. */
