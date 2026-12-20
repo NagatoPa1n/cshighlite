@@ -142,7 +142,7 @@ export const COMMON_CALLOUTS = [
   { say: "ФЕЙК", heard: ["фейк", "фэйк", "бейк", "бэйк", "fake"] },
   { say: "БОМБА", heard: ["бомба", "бомбу", "бомбе", "бомбой", "си четыре", "c4"], keep: true },
   { say: "СИ ТИ", heard: ["си ти", "сити", "кт спавн", "ct spawn"] },
-  // The sides: "2 кт" = two counter-terrorists there.
+  // КТ is a place (the CT side of the map, around CT spawn): "2 кт" = two enemies at CT.
   { say: "КТ", heard: ["кт", "ка тэ", "ка те", "кэтэ", "кати"] },
 ];
 
