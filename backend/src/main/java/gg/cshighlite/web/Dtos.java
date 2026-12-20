@@ -24,11 +24,16 @@ public final class Dtos {
     private Dtos() {}
 
     public record MeDto(Long id, String nickname, String avatarUrl, String steamId, String plan,
-                        boolean autoImport, Instant lastSyncedAt, Instant proUntil) {
+                        boolean autoImport, Instant lastSyncedAt, Instant proUntil, boolean admin) {
         public static MeDto of(User u) {
+            return of(u, false);
+        }
+
+        /** admin: may confirm Click payments (see app.payments.admin-nicknames). */
+        public static MeDto of(User u, boolean admin) {
             boolean pro = u.getPlan() == User.Plan.PRO;
             return new MeDto(u.getId(), u.getNickname(), u.getAvatarUrl(), u.getSteamId(),
-                    u.getPlan().name(), u.isAutoImport(), u.getLastSyncedAt(), pro ? u.getProUntil() : null);
+                    u.getPlan().name(), u.isAutoImport(), u.getLastSyncedAt(), pro ? u.getProUntil() : null, admin);
         }
     }
 

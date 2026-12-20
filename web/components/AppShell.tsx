@@ -224,6 +224,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   ? (me.proUntil ? t.pro.menuActive(longDate(me.proUntil, t)) : t.pro.activeForever)
                   : t.pro.goPro}
               </Link>
+              {me.admin && (
+                <Link href="/admin/payments" className="btn btn-ghost btn-block" onClick={() => setAccountOpen(false)}>
+                  {t.pro.adminMenu}
+                </Link>
+              )}
               <label className="toggle switch sheet-switch" title={t.matches.autoImportTitle}>
                 <input type="checkbox" role="switch" checked={me.autoImport} onChange={(e) => toggleAutoImport(e.target.checked)} />
                 <span>{t.matches.autoImport} <small>{t.matches.autoImportTitle}</small></span>

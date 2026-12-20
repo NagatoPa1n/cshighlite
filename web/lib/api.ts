@@ -1,7 +1,7 @@
 import en from "./i18n/en";
 import ru from "./i18n/ru";
 import uz from "./i18n/uz";
-import type { CutRequest, Highlight, Match, Me, PaymentConfig, PaymentOrder, Render, RenderOptions, Replay } from "./types";
+import type { AdminPaymentOrder, CutRequest, Highlight, Match, Me, PaymentConfig, PaymentOrder, Render, RenderOptions, Replay } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -142,7 +142,15 @@ export const api = {
 
   paymentConfig: () => request<PaymentConfig>("/payments/config"),
   /** Creates a Pro order and returns the Payme page to open. */
-  checkout: (months: number, lang: string) =>
-    request<{ orderId: number; url: string }>("/payments/checkout", { method: "POST", json: { provider: "payme", months, lang } }),
+  checkout: (months: number, lang: string, provider: "payme" | "click" = "payme") =>
+    request<{ orderId: number; url: string | null; provider: string; code: string }>("/payments/checkout",
+      { method: "POST", json: { provider, months, lang } }),
   paymentOrder: (id: string | number) => request<PaymentOrder>(`/payments/orders/${id}`),
+  /** Click: "I've paid" (the owner then checks it by hand). */
+  claimPaid: (id: string | number) => request<PaymentOrder>(`/payments/orders/${id}/paid`, { method: "POST" }),
+  /** The user's Click payment still being checked, or undefined. */
+  waitingOrder: () => request<PaymentOrder | undefined>("/payments/orders/waiting"),
+  adminPayments: () => request<AdminPaymentOrder[]>("/admin/payments"),
+  adminConfirm: (id: number) => request<AdminPaymentOrder>(`/admin/payments/${id}/confirm`, { method: "POST" }),
+  adminReject: (id: number) => request<AdminPaymentOrder>(`/admin/payments/${id}/reject`, { method: "POST" }),
 };

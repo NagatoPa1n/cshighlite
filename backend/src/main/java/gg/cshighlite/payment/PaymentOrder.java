@@ -15,7 +15,8 @@ import java.time.Instant;
 @NoArgsConstructor
 public class PaymentOrder {
 
-    public enum Status { NEW, PAID, CANCELLED }
+    /** NEW: created; WAITING: Click user says they paid, owner has to check; PAID; CANCELLED. */
+    public enum Status { NEW, WAITING, PAID, CANCELLED }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -45,4 +46,15 @@ public class PaymentOrder {
 
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
+
+    @Column(name = "claimed_at")
+    private Instant claimedAt;
+
+    @Column(name = "reviewed_by")
+    private String reviewedBy;
+
+    /** Short code the user can write in the Click payment comment, e.g. CSH-1042. */
+    public String getCode() {
+        return "CSH-" + id;
+    }
 }

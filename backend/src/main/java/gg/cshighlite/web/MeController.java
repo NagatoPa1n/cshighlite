@@ -20,6 +20,7 @@ public class MeController {
 
     private final UserService userService;
     private final UserRepository users;
+    private final gg.cshighlite.config.AppProperties props;
 
     /** Call once on page load: sets the XSRF-TOKEN cookie the website sends back on POST/PATCH. */
     @GetMapping("/csrf")
@@ -29,7 +30,8 @@ public class MeController {
 
     @GetMapping("/me")
     public MeDto me(@AuthenticationPrincipal OAuth2User principal) {
-        return MeDto.of(userService.current(principal));
+        User user = userService.current(principal);
+        return MeDto.of(user, props.payments().isAdmin(user.getNickname()));
     }
 
     @PatchMapping("/me")
@@ -38,6 +40,6 @@ public class MeController {
         if (req.autoImport() != null) {
             user.setAutoImport(req.autoImport());
         }
-        return MeDto.of(users.save(user));
+        return MeDto.of(users.save(user), props.payments().isAdmin(user.getNickname()));
     }
 }

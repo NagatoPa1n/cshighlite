@@ -28,7 +28,23 @@ public record AppProperties(
      * Pro subscription. proMonthTiyin: price of one month (25 000 so'm = 2 500 000 tiyin).
      * Payme is switched on once merchantId and key are set.
      */
-    public record Payments(long proMonthTiyin, int proDays, Payme payme) {}
+    public record Payments(long proMonthTiyin, int proDays, Payme payme, Click click, String adminNicknames) {
+
+        /** FACEIT nicknames (comma-separated, any case) that may confirm Click payments. */
+        public boolean isAdmin(String nickname) {
+            if (nickname == null || adminNicknames == null) return false;
+            for (String n : adminNicknames.split(",")) {
+                if (!n.isBlank() && n.trim().equalsIgnoreCase(nickname.trim())) return true;
+            }
+            return false;
+        }
+    }
+
+    /**
+     * Click Business for the self-employed: a QR code in the Click app, checked by hand.
+     * payUrl: optional link that opens the same payment in Click (from Click Business).
+     */
+    public record Click(boolean enabled, String payUrl) {}
 
     /**
      * Payme Business cashbox. key: the cashbox key (test key while test=true).

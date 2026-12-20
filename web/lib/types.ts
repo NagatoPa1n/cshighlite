@@ -15,19 +15,29 @@ export interface Me {
   lastSyncedAt: string | null;
   /** End of paid Pro time; null when not Pro or Pro has no end date. */
   proUntil: string | null;
+  /** May confirm Click payments (/admin/payments). */
+  admin?: boolean;
 }
 
 export interface PaymentConfig {
   payme: boolean;
+  /** Click Business (self-employed): QR payment, confirmed by hand. */
+  click: boolean;
+  clickPayUrl: string | null;
   proMonthSom: number;
   proDays: number;
 }
 
 export interface PaymentOrder {
   id: number;
-  status: "NEW" | "PAID" | "CANCELLED";
+  /** WAITING: a Click payment the owner still has to check. */
+  status: "NEW" | "WAITING" | "PAID" | "CANCELLED";
+  provider: "PAYME" | "CLICK";
+  code: string;
   months: number;
   amountSom: number;
+  createdAt: string;
+  claimedAt: string | null;
   paidAt: string | null;
   plan: "FREE" | "PRO";
   proUntil: string | null;
@@ -160,4 +170,20 @@ export interface RenderOptions {
   hitFx?: boolean;
   /** "1 KILL", "2 DOUBLE", ... "5 ACE" badge after each kill. */
   killCounter?: boolean;
+}
+
+/** A Click payment on the owner's check page. */
+export interface AdminPaymentOrder {
+  id: number;
+  code: string;
+  status: "NEW" | "WAITING" | "PAID" | "CANCELLED";
+  amountSom: number;
+  months: number;
+  nickname: string;
+  avatarUrl: string | null;
+  createdAt: string;
+  claimedAt: string | null;
+  paidAt: string | null;
+  cancelledAt: string | null;
+  reviewedBy: string | null;
 }

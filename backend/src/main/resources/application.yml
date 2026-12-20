@@ -110,3 +110,9 @@ app:
       test: ${PAYME_TEST:true}
       ikpu: ${PAYME_IKPU:}
       package-code: ${PAYME_PACKAGE_CODE:}
+    click:
+      # Click Business (self-employed): QR in web/public/click-qr.png, payments confirmed by hand
+      enabled: ${CLICK_ENABLED:false}
+      pay-url: ${CLICK_PAY_URL:}
+    # FACEIT nicknames that can open /admin/payments and confirm Click payments
+    admin-nicknames: ${ADMIN_NICKNAMES:NagatoPAIN}
