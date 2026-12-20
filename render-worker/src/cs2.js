@@ -63,6 +63,47 @@ export async function ensureSteam() {
   log("Steam started");
 }
 
+/** True when something answers on our CS2 console port: then the open CS2 is one the worker started. */
+function consoleOpen() {
+  return new Promise((resolve) => {
+    const socket = net.createConnection({ host: "127.0.0.1", port: config.netconPort });
+    const done = (ok) => { socket.destroy(); resolve(ok); };
+    socket.once("connect", () => done(true));
+    socket.once("error", () => done(false));
+    socket.setTimeout(3000, () => done(false));
+  });
+}
+
+/**
+ * A CS2 is open before a job starts. If it is a render CS2 left over from an earlier job (its console
+ * port answers), close it: "quit" through the console first (works even when CS2 runs as
+ * administrator), then by force. A CS2 the user is playing (no console port) is never touched.
+ */
+async function closeLeftoverCs2() {
+  if (!(await consoleOpen())) {
+    throw new Error("CS2 is already running on the render machine. Close it so the worker can start its own.");
+  }
+  log("a CS2 from an earlier render is still open: closing it");
+  await new Promise((resolve) => {
+    const socket = net.createConnection({ host: "127.0.0.1", port: config.netconPort }, () => {
+      socket.write("quit\n", () => setTimeout(() => { socket.destroy(); resolve(); }, 500));
+    });
+    socket.once("error", () => resolve());
+  });
+  for (let i = 0; i < 20 && (await isCs2Running()); i++) await sleep(1000);
+  if (await isCs2Running()) {
+    const exec = promisify(execFile);
+    await exec("taskkill", ["/im", "cs2.exe", "/f"], { windowsHide: true }).catch(() => {});
+    for (let i = 0; i < 10 && (await isCs2Running()); i++) await sleep(1000);
+  }
+  if (await isCs2Running()) {
+    throw new Error("CS2 from the last render is stuck and runs as administrator, so the worker cannot close it. " +
+      "Run stop-render.bat (or close CS2 in Task Manager), then start-render.bat.");
+  }
+  await sleep(3000); // let Steam notice the game has closed
+  log("leftover CS2 closed");
+}
+
 /**
  * A CS2 instance started through HLAE (needed for mirv_streams recording) and controlled
  * through CS2's network console (-netconport). Everything the console prints is kept in a log
@@ -81,9 +122,7 @@ export class Cs2 {
 
   /** Starts CS2 through HLAE in a borderless window of width x height (the recording size). */
   async start(width = config.width, height = config.height) {
-    if (await isCs2Running()) {
-      throw new Error("CS2 is already running on the render machine. Close it so the worker can start its own.");
-    }
+    if (await isCs2Running()) await closeLeftoverCs2();
     await ensureSteam();
     const hlae = path.join(config.hlaeDir, "HLAE.exe");
     const hook = path.join(config.hlaeDir, "x64", "AfxHookSource2.dll");
@@ -225,6 +264,10 @@ export class Cs2 {
         "-NoProfile", "-Command",
         `Get-CimInstance Win32_Process -Filter "Name='cs2.exe'" | Where-Object { $_.CommandLine -like '*-netconport ${config.netconPort}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`,
       ]).catch((e) => log(`could not close CS2: ${e.message}`));
+      if (await isCs2Running()) {
+        await promisify(execFile)("taskkill", ["/im", "cs2.exe", "/f"], { windowsHide: true }).catch(() => {});
+      }
+      if (await isCs2Running()) log("CS2 is still open (it runs as administrator); the next job will try again");
     }
   }
 }
