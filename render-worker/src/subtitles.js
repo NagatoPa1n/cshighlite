@@ -285,7 +285,22 @@ export function clean(text) {
 
 /** The same text in back-to-back lines (Whisper repeating itself across pieces): keep the first. */
 function dropRepeats(lines) {
-  return lines.filter((l, i) => i === 0 || norm(l.text) !== norm(lines[i - 1].text) || l.from - lines[i - 1].to > 3);
+  return lines
+    .map((l) => ({ ...l, text: collapseRepeats(l.text) }))
+    .filter((l, i, all) => i === 0 || norm(l.text) !== norm(all[i - 1].text) || l.from - all[i - 1].to > 3);
+}
+
+/**
+ * Whisper sometimes loops inside one line: "это не а, это не а, это не а" -> "это не а".
+ * A phrase of 2-6 words said twice or more in a row is kept once; one word only from 3 times on,
+ * because "да да" or "Вода! Вода стоит!" is how people really talk.
+ */
+const SEP = "[\\s,.!?…-]+";
+const WORD = "[\\p{L}\\p{N}'-]+";
+const PHRASE_LOOP = new RegExp(`(?<![\\p{L}\\p{N}])((?:${WORD}\\s+){1,5}${WORD})(?:${SEP}\\1(?![\\p{L}\\p{N}]))+`, "giu");
+const WORD_LOOP = new RegExp(`(?<![\\p{L}\\p{N}])(${WORD})(?:${SEP}\\1(?![\\p{L}\\p{N}])){2,}`, "giu");
+export function collapseRepeats(text) {
+  return String(text).replace(PHRASE_LOOP, "$1").replace(WORD_LOOP, "$1");
 }
 
 /**
