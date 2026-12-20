@@ -5,9 +5,9 @@
 <title>CSHighlite watermark</title>
 <!--
   Brand mark laid over every play of a video: the CSHighlite logo, name and site.
-  Drawn on a transparent background by headless Edge/Chrome. Top left, kept clear of the CS2 radar
-  when the HUD is shown (wide videos only: 9:16 crops the radar away) and of the black bars.
-  Preview: watermark.html#{"hud":true,"bar":0}
+  Drawn on a transparent background by headless Edge/Chrome. Top right, kept clear of the CS2 kill
+  feed when it is shown (wide videos only: 9:16 crops it away), of the kill counter and of the black bars.
+  Preview: watermark.html#{"feed":true,"bar":0}
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
@@ -23,8 +23,8 @@
   .name b { color: #ff5a00; }
   .site { font-family: Barlow, "Segoe UI", Arial, sans-serif; font-weight: 600; color: rgba(255,255,255,.85);
           letter-spacing: .04em; line-height: 1; margin-top: 4px; }
-  .wide .mark { left: 40px; } .wide svg { width: 44px; height: 44px; } .wide .name { font-size: 34px; } .wide .site { font-size: 16px; }
-  .tall .mark { left: 44px; } .tall svg { width: 54px; height: 54px; } .tall .name { font-size: 42px; } .tall .site { font-size: 20px; }
+  .wide .mark { right: 40px; } .wide svg { width: 44px; height: 44px; } .wide .name { font-size: 34px; } .wide .site { font-size: 16px; }
+  .tall .mark { right: 44px; } .tall svg { width: 54px; height: 54px; } .tall .name { font-size: 42px; } .tall .site { font-size: 20px; }
 </style>
 </head>
 <body>
@@ -40,8 +40,9 @@
   const vertical = window.innerHeight > window.innerWidth;
   document.getElementById("frame").className = "frame " + (vertical ? "tall" : "wide");
   const bar = Number(d.bar) || 0; // black bar height in page pixels: stay below it
-  // Wide video with the HUD on: the radar fills the top left corner, so sit under it.
-  const markTop = (vertical ? 150 : (d.hud ? 350 : 36)) + bar;
+  // Wide video with the kill feed on: it fills the top right corner (and the kill counter sits just
+  // under it), so go below both.
+  const markTop = (vertical ? 150 : (d.feed ? 450 : 36)) + bar;
   document.getElementById("mark").style.top = markTop + "px";
 </script>
 </body>

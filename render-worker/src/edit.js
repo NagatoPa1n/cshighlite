@@ -268,8 +268,9 @@ export async function prepareSegment(rec, options, outFile, video, extra = {}) {
   // CSHighlite brand mark over the whole play (a failure only drops it).
   if (extra.workDir) {
     try {
-      const hud = !options?.hideHud && !vertical;
-      const mark = await watermarkPicture(hud, bar, path.join(extra.workDir, `watermark-${w}x${h}-${hud ? "hud" : "clean"}-${bar}.png`), video.out);
+      // The kill feed (top right) shows with the full HUD or the "kill feed" option; 9:16 crops it away.
+      const feed = !vertical && (!options?.hideHud || options?.killfeed !== false);
+      const mark = await watermarkPicture(feed, bar, path.join(extra.workDir, `watermark-tr-${w}x${h}-${feed ? "feed" : "clean"}-${bar}.png`), video.out);
       const idx = firstCounter + counters.length;
       inputs.push("-loop", "1", "-framerate", String(video.fps), "-t", (total / 0.3 + 5).toFixed(3), "-i", mark);
       parts.push(`[${idx}:v]format=rgba,scale=${w}:${h}[wm]`);
