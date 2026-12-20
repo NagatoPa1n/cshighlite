@@ -38,9 +38,10 @@ public class FaceitClient {
                 .baseUrl(props.faceit().dataBaseUrl())
                 .defaultHeader(HttpHeaders.AUTHORIZATION, auth)
                 .build();
+        // The Downloads API takes its own token (Downloads API scope); without one, the API key.
         this.downloads = builder.clone()
                 .baseUrl(props.faceit().downloadBaseUrl())
-                .defaultHeader(HttpHeaders.AUTHORIZATION, auth)
+                .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + props.faceit().downloadsAuth())
                 .build();
     }
 

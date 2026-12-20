@@ -12,7 +12,15 @@ public record AppProperties(
         Render render,
         Payments payments) {
 
-    public record Faceit(String apiKey, String dataBaseUrl, String downloadBaseUrl) {}
+    /**
+     * downloadsToken: the access token with the Downloads API scope that FACEIT gives with Downloads API
+     * access (signed demo URLs). Empty: the API key is used, as before.
+     */
+    public record Faceit(String apiKey, String dataBaseUrl, String downloadBaseUrl, String downloadsToken) {
+        public String downloadsAuth() {
+            return downloadsToken != null && !downloadsToken.isBlank() ? downloadsToken : apiKey;
+        }
+    }
 
     public record Storage(String endpoint, String publicEndpoint, String parserEndpoint, String workerEndpoint, String region,
                           String bucket, String accessKey, String secretKey) {}
