@@ -10,6 +10,7 @@ const abs = (p) => (path.isAbsolute(p) ? p : path.join(ROOT, p));
 export const config = {
   amqpUrl: env("AMQP_URL", "amqp://guest:guest@localhost:5672/"),
   cs2Exe: env("CS2_EXE", "") || findCs2(),
+  steamExe: env("STEAM_EXE", "") || findSteam(),
   hlaeDir: abs(env("HLAE_DIR", "tools/hlae")),
   ffmpeg: abs(env("FFMPEG", "tools/ffmpeg/bin/ffmpeg.exe")),
   ffprobe: abs(env("FFPROBE", "tools/ffmpeg/bin/ffprobe.exe")),
@@ -77,6 +78,15 @@ function findBrowser() {
     "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
   ];
   return candidates.find((p) => fs.existsSync(p)) || "";
+}
+
+/** Finds steam.exe in the usual install folders. */
+function findSteam() {
+  for (const root of ["C:\\Program Files (x86)\\Steam", "C:\\Program Files\\Steam"]) {
+    const exe = path.join(root, "steam.exe");
+    if (fs.existsSync(exe)) return exe;
+  }
+  return "";
 }
 
 /** Finds cs2.exe in any Steam library folder. */

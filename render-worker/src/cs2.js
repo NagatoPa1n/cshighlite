@@ -14,13 +14,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * fails this returns false rather than failing the render: starting CS2 or connecting to its
  * console will report a real problem anyway.
  */
-export async function isCs2Running() {
+async function isRunning(image) {
   const exec = promisify(execFile);
   let lastError = null;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      const { stdout } = await exec("tasklist", ["/FI", "IMAGENAME eq cs2.exe", "/NH"], { windowsHide: true, timeout: 15000 });
-      return stdout.toLowerCase().includes("cs2.exe");
+      const { stdout } = await exec("tasklist", ["/FI", `IMAGENAME eq ${image}`, "/NH"], { windowsHide: true, timeout: 15000 });
+      return stdout.toLowerCase().includes(image.toLowerCase());
     } catch (e) {
       lastError = e;
       await sleep(1000 * attempt);
@@ -28,13 +28,39 @@ export async function isCs2Running() {
   }
   try {
     const { stdout } = await exec("powershell", [
-      "-NoProfile", "-Command", "if (Get-Process cs2 -ErrorAction SilentlyContinue) { 'yes' } else { 'no' }",
+      "-NoProfile", "-Command", `if (Get-Process ${image.replace(/\\.exe$/i, "")} -ErrorAction SilentlyContinue) { 'yes' } else { 'no' }`,
     ], { windowsHide: true, timeout: 20000 });
     return stdout.trim() === "yes";
   } catch (e) {
-    log(`could not check whether CS2 is running (tasklist: ${lastError?.message?.split("\n")[0]}; powershell: ${e.message.split("\n")[0]}); assuming it is not`);
+    log(`could not check whether ${image} is running (tasklist: ${lastError?.message?.split("\n")[0]}; powershell: ${e.message.split("\n")[0]}); assuming it is not`);
     return false;
   }
+}
+
+export function isCs2Running() {
+  return isRunning("cs2.exe");
+}
+
+/**
+ * CS2 quits at once when the Steam client is not running ("Failed to connect with local Steam
+ * Client process"). Start Steam quietly if it is closed and give it time to sign in.
+ */
+export async function ensureSteam() {
+  if (await isRunning("steam.exe")) return;
+  if (!config.steamExe || !fs.existsSync(config.steamExe)) {
+    throw new Error("Steam is not running and steam.exe was not found (set STEAM_EXE). Open Steam and try again.");
+  }
+  log("Steam is not running: starting it");
+  const child = spawn(config.steamExe, ["-silent"], { detached: true, stdio: "ignore" });
+  child.unref();
+  const deadline = Date.now() + 90000;
+  while (!(await isRunning("steam.exe"))) {
+    if (Date.now() > deadline) throw new Error("Steam did not start within 90s. Open Steam, sign in, and try again.");
+    await sleep(3000);
+  }
+  // The process appears long before Steam has signed in and CS2 can talk to it.
+  await sleep(30000);
+  log("Steam started");
 }
 
 /**
@@ -58,6 +84,7 @@ export class Cs2 {
     if (await isCs2Running()) {
       throw new Error("CS2 is already running on the render machine. Close it so the worker can start its own.");
     }
+    await ensureSteam();
     const hlae = path.join(config.hlaeDir, "HLAE.exe");
     const hook = path.join(config.hlaeDir, "x64", "AfxHookSource2.dll");
     for (const f of [hlae, hook, config.cs2Exe]) {
@@ -95,7 +122,12 @@ export class Cs2 {
     log("connected to CS2 console, waiting for the main menu");
 
     // The port opens long before the game is ready; commands sent earlier run late or not at all.
-    await this.waitForOutput(/CSGO_GAME_UI_STATE_MAINMENU/, Math.max(10000, deadline - Date.now()), true);
+    // Stop at once if CS2 says it cannot reach Steam (it quits after that) instead of waiting minutes.
+    await this.waitForOutput(/CSGO_GAME_UI_STATE_MAINMENU|Steam is probably not running|Failed to connect with local Steam Client/,
+      Math.max(10000, deadline - Date.now()), true);
+    if (!/CSGO_GAME_UI_STATE_MAINMENU/.test(this.buffer)) {
+      throw new Error("CS2 could not connect to Steam. Make sure Steam is open and signed in, then try again.");
+    }
     await sleep(3000);
     await this.run("echo ready", 60000);
     log("CS2 is ready");
