@@ -14,12 +14,11 @@
 
 const ENEMY_BEFORE = 3; // seconds of the victim's view before they die (enemy camera)
 const REPLAY_BEFORE = 2.5; // the same for a killcam replay
-// Kept after the death in a shot through the victim's eyes: just the hit. Once the victim is dead CS2
-// cuts to its own death camera (a close-up of a body, or the round-end panel), so the shot ends there
-// and the video cuts straight back. (It used to freeze on the death for 1.5 s with the sound running
-// on, but by then CS2 had often already switched, so a close-up stood still on screen.)
-const AFTER_DEATH = 0.05;
-const REPLAY_AFTER_DEATH = 0.05;
+// Kept after the death in a shot through the victim's eyes: half a second, as it plays (no freeze), so
+// the death is seen before the video cuts back. (It used to freeze on the death for 1.5 s with the
+// sound running on, and by then CS2 had often switched to its death camera, so a close-up stood still.)
+const AFTER_DEATH = 0.5;
+const REPLAY_AFTER_DEATH = 0.5;
 export const ENEMY_POV_SPEED = 1.1; // shots through an enemy's eyes play this much faster
 const CUT_AFTER_KILL = 0.3; // the player's view keeps running this long before the replay
 const BURST_GAP = 1.5; // kills closer than this are shown together, then replayed together
