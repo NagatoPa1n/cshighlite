@@ -8,8 +8,7 @@ import { log } from "./log.js";
 import {
   barsFilter, beatLengths, detectBeat, frameRate, gradeFilter, hitFxFilter, KILL_COUNT, killCountPicture, letterboxBar,
   mapTime, nameTagPicture, NAME_TAG,
-  pieceAudio, slowMotionMode, speedPieces, toVideoFps,
-} from "./cinematic.js";
+  pieceAudio, slowMotionMode, speedPieces, toVideoFps, watermarkPicture } from "./cinematic.js";
 import { makeSubtitles } from "./subtitles.js";
 
 const run = promisify(execFile);
@@ -266,6 +265,20 @@ export async function prepareSegment(rec, options, outFile, video, extra = {}) {
     parts.push(`${cur}${out}overlay=0:0:eof_action=pass,format=yuv420p[vc${i}]`);
     cur = `[vc${i}]`;
   });
+  // CSHighlite brand mark over the whole play (a failure only drops it).
+  if (extra.workDir) {
+    try {
+      const hud = !options?.hideHud && !vertical;
+      const mark = await watermarkPicture(hud, bar, path.join(extra.workDir, `watermark-${w}x${h}-${hud ? "hud" : "clean"}-${bar}.png`), video.out);
+      const idx = firstCounter + counters.length;
+      inputs.push("-loop", "1", "-framerate", String(video.fps), "-t", (total / 0.3 + 5).toFixed(3), "-i", mark);
+      parts.push(`[${idx}:v]format=rgba,scale=${w}:${h}[wm]`);
+      parts.push(`${cur}[wm]overlay=0:0:eof_action=pass,format=yuv420p[vw]`);
+      cur = "[vw]";
+    } catch (e) {
+      log(`watermark skipped: ${e.message}`);
+    }
+  }
   // Voice chat subtitles (a failure only drops them). The file is read from workDir (cwd below), so
   // no Windows path has to be escaped inside the filter.
   let subs = null;

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CSHighlite watermark</title>
+<!--
+  Brand mark laid over every play of a video: the CSHighlite logo, name and site.
+  Drawn on a transparent background by headless Edge/Chrome. Top left, kept clear of the CS2 radar
+  when the HUD is shown (wide videos only: 9:16 crops the radar away) and of the black bars.
+  Preview: watermark.html#{"hud":true,"bar":0}
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: transparent; }
+  .frame { position: relative; overflow: hidden; }
+  .wide { width: 1920px; height: 1080px; }
+  .tall { width: 1080px; height: 1920px; }
+  .mark { position: absolute; display: flex; align-items: center; gap: 12px; opacity: .78;
+          filter: drop-shadow(0 2px 6px rgba(0,0,0,.75)); }
+  .name { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 700; color: #fff;
+          letter-spacing: .03em; line-height: 1; }
+  .name b { color: #ff5a00; }
+  .site { font-family: Barlow, "Segoe UI", Arial, sans-serif; font-weight: 600; color: rgba(255,255,255,.85);
+          letter-spacing: .04em; line-height: 1; margin-top: 4px; }
+  .wide .mark { left: 40px; } .wide svg { width: 44px; height: 44px; } .wide .name { font-size: 34px; } .wide .site { font-size: 16px; }
+  .tall .mark { left: 44px; } .tall svg { width: 54px; height: 54px; } .tall .name { font-size: 42px; } .tall .site { font-size: 20px; }
+</style>
+</head>
+<body>
+<div id="frame" class="frame wide">
+  <div class="mark" id="mark">
+    <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2l11 6.5v11L14 26 3 19.5v-11z" fill="#ff5a00"/><path d="M11.5 9.5l7 4.5-7 4.5z" fill="#0b0b0b"/></svg>
+    <div><div class="name">CS<b>HIGHLITE</b></div><div class="site">cshighlite.uz</div></div>
+  </div>
+</div>
+<script>
+  let d = {};
+  try { d = JSON.parse(decodeURIComponent(location.hash.slice(1))) || {}; } catch (e) {}
+  const vertical = window.innerHeight > window.innerWidth;
+  document.getElementById("frame").className = "frame " + (vertical ? "tall" : "wide");
+  const bar = Number(d.bar) || 0; // black bar height in page pixels: stay below it
+  // Wide video with the HUD on: the radar fills the top left corner, so sit under it.
+  const markTop = (vertical ? 150 : (d.hud ? 350 : 36)) + bar;
+  document.getElementById("mark").style.top = markTop + "px";
+</script>
+</body>
+</html>

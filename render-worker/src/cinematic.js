@@ -76,6 +76,12 @@ export function killCountPicture(n, png, size) {
   return screenshot("killcount.html", { n }, png, size, { transparent: true });
 }
 
+/** CSHighlite brand mark over every play. hud: the CS2 HUD (radar) is shown. Transparent PNG. */
+export function watermarkPicture(hud, bar, png, size) {
+  if (fs.existsSync(png)) return png;
+  return screenshot("watermark.html", { hud, bar: Math.round((bar * 1080) / Math.min(size[0], size[1])) }, png, size, { transparent: true });
+}
+
 /* ---------- speed: slow motion and speed ramps ---------- */
 
 // Plain slow motion: each picked kill from 0.8 s before to 0.4 s after plays at half speed.
