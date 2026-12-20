@@ -84,7 +84,7 @@ export async function makeSubtitles({ rec, segment, options, pieces, size, bar, 
   const speech = windows.reduce((s, w) => s + w.seconds, 0);
   const known = jobLanguage.get(workDir);
   const args = [
-    "-m", config.whisperModel, "-f", wav, "-l", known?.language ?? "auto", "-oj", "-of", base, "-np",
+    "-m", config.whisperModel, "-f", wav, "-l", known?.language ?? "auto", "-ojf", "-of", base, "-np",
     // No text carried from one piece to the next (stops "это не а это не а ..." loops), no [music]-style tokens.
     "-mc", "0", "-sns",
     // One word per segment (-ml 1, split on words): the words are then put back together per voice
@@ -233,12 +233,18 @@ export function byWindow(segs, windows) {
     if (prev && win === lastWin) {
       prev.text = `${prev.text} ${s.text}`.replace(/\s+([.,!?…])/g, "$1");
       prev.to = Math.max(prev.to, s.to);
+      prev.ps.push(s.p);
     } else {
-      out.push({ ...s });
+      out.push({ ...s, ps: [s.p] });
     }
     lastWin = win;
   }
-  return out;
+  return out
+    .map(({ ps, ...s }) => {
+      const known = ps.filter((p) => p != null);
+      return { ...s, p: known.length ? known.reduce((a, b) => a + b, 0) / known.length : null };
+    })
+    .filter(heardWell);
 }
 
 /** A copy of 16-bit PCM raised so its loudest sample reaches TARGET_PEAK (at most MAX_GAIN times). */
@@ -259,8 +265,35 @@ function louder(pcm) {
 /** Whisper's lines with their times in the speech-only WAV: [{ text, from, to }]. */
 export function segments(out) {
   return (out?.transcription ?? [])
-    .map((s) => ({ text: String(s.text ?? "").trim(), from: (s.offsets?.from ?? 0) / 1000, to: (s.offsets?.to ?? 0) / 1000 }))
+    .map((s) => ({ text: String(s.text ?? "").trim(), from: (s.offsets?.from ?? 0) / 1000, to: (s.offsets?.to ?? 0) / 1000, p: sure(s) }))
     .filter((s) => s.text && s.to >= s.from);
+}
+
+/** How sure Whisper was of a segment: the mean probability of its text tokens (full JSON, -ojf), or null. */
+function sure(seg) {
+  const ps = (Array.isArray(seg.tokens) ? seg.tokens : [])
+    .filter((t) => typeof t.p === "number" && !/^\[_|^<\|/.test(String(t.text ?? "")))
+    .map((t) => t.p);
+  return ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null;
+}
+
+const UNSURE = 0.4; // a one-word line Whisper was less sure of than this is dropped
+// 4+ consonants in a row after the first letter: not a word ("атбтрюпи"). At the start it can be one
+// ("взгляд", "встречать"), so that is allowed.
+const NO_WORD = /(?<=\p{L})[бвгджзйклмнпрстфхцчшщbcdfghjklmnpqrstvwxz]{4,}/iu;
+
+/**
+ * One-word lines nobody could make out ("атбтрюпи": not even the players knew) are dropped: shown, they
+ * look like a mistake. Only single words: short real lines ("хорош", "2 кт") are kept.
+ */
+export function heardWell(seg) {
+  const words = seg.text.split(/\s+/).filter((w) => /\p{L}/u.test(w));
+  if (words.length !== 1) return true;
+  const word = words[0].replace(/[^\p{L}]/gu, "");
+  // A callout ("шорт", "кт") is kept even when Whisper wasn't sure: it is short and said fast.
+  if (fixCallouts(word, "") !== word) return true;
+  if (NO_WORD.test(word)) return false;
+  return !(seg.p != null && seg.p < UNSURE && word.length > 2);
 }
 
 /**
