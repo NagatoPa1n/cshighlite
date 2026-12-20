@@ -18,7 +18,7 @@ export async function translateLines(lines, language, code, from = "") {
 
 async function withClaude(lines, language) {
   const prompt =
-    `Translate these Counter-Strike 2 voice chat lines into ${language}. Keep gaming slang, callouts, ` +
+    `Translate these Counter-Strike 2 voice chat lines into ${language}. Keep gaming slang, callouts (КТ is a place on the map, the CT side: write it CT), ` +
     "map places and player names as players would say them. Reply with only a JSON array of strings, " +
     `one per input line, in the same order (${lines.length} lines).\n\n${JSON.stringify(lines)}`;
   try {
