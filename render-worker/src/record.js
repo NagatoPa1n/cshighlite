@@ -83,6 +83,32 @@ async function applyVoice(cs2, segment, options) {
   await cs2.run(`tv_listen_voice_indices_h ${high}`);
 }
 
+/** The player CS2's camera follows now: the last "Added TrueView prediction for player slot N (name)". */
+function followed(cs2) {
+  const all = [...cs2.buffer.matchAll(/Added TrueView prediction for player slot \d+ \(([^)\n]*)\)/g)];
+  return all.length ? all[all.length - 1][1] : null;
+}
+
+/**
+ * Makes sure the camera follows `name`: waits a moment for CS2 to report the switch, then, if it
+ * follows someone else, steps through the players with spec_next (at most `tries` steps).
+ */
+async function ensurePov(cs2, name, tries) {
+  for (let i = 0; i < 3 && followed(cs2) !== name; i++) await sleep(250);
+  if (followed(cs2) === name) return true;
+  log(`camera: spec_player did not switch to ${name} (follows ${followed(cs2) ?? "?"}), stepping through the players`);
+  for (let i = 0; i < tries; i++) {
+    await cs2.run("spec_next");
+    await cs2.run(`spec_mode ${SPEC_MODE_IN_EYE}`);
+    for (let k = 0; k < 4 && followed(cs2) !== name; k++) await sleep(150);
+    if (followed(cs2) === name) {
+      log(`camera: found ${name} with spec_next`);
+      return true;
+    }
+  }
+  return false;
+}
+
 export async function recordSegment(cs2, segment, outDir, options, tickRate = 64) {
   fs.mkdirSync(outDir, { recursive: true });
   const start = segment.startTick + config.tickOffset;
@@ -104,13 +130,17 @@ export async function recordSegment(cs2, segment, outDir, options, tickRate = 64
   if (!pov) throw new Error(`No player name for Steam ID ${segment.steamId}; can't pick the POV`);
   const name = pov.replace(/[";]/g, "");
   const settle = Math.round(tickRate / 4);
-  if (/^\S+$/.test(name)) {
+  // spec_player reads a name that starts with a digit ("13KotAkbas13") as a player number (#13), so
+  // it switches to nobody, or to the wrong player. Such names are found with spec_next instead (see
+  // ensurePov), which needs a few seconds of play before recording starts.
+  const numeric = /^\d/.test(name);
+  if (/^\S+$/.test(name) && !numeric) {
     await cs2.run(`mirv_cmd addAtTick ${start - settle} spec_player ${name}`);
     await cs2.run(`mirv_cmd addAtTick ${start - settle} spec_mode ${SPEC_MODE_IN_EYE}`);
   }
 
   // Jump a second early so the camera has settled when recording starts.
-  await cs2.run(`demo_gototick ${Math.max(0, start - tickRate)} 0 1`);
+  await cs2.run(`demo_gototick ${Math.max(0, start - tickRate * (numeric ? 6 : 1))} 0 1`);
   await sleep(2000);
   // CS2 demos pick the POV with spec_player <name|slot> (there is no lock-by-account-id command).
   // Quotes and semicolons would break the console command, so they're removed.
@@ -134,6 +164,10 @@ export async function recordSegment(cs2, segment, outDir, options, tickRate = 64
   await cs2.run("demo_resume");
   // Once more now that the demo plays (recording starts a second of play later).
   await follow();
+  // Check CS2 really follows that player; if not, step through the players until it does.
+  // Only for names starting with a digit: other names switch fine, and a name the console writes a little
+  // differently (symbols, emoji) must not make it step away from the right player.
+  if (numeric && !(await ensurePov(cs2, name, 14))) log(`camera: could not switch to ${name}; this shot shows another player`);
   await done;
 
   const video = await waitForFile(outDir, ".mp4");
