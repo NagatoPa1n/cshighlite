@@ -3,8 +3,8 @@
 // name of the player who was talking at that moment (from the parser's voice data), and the lines are
 // burned into the video as an .ass subtitle file.
 //
-// options.subtitles: "off" (default) | "original" | "en" (translated to English by Whisper)
-//                    | "ru" / "uz" (translated to Russian / Uzbek by Claude, or by free Google Translate without a key)
+// options.subtitles: "off" (default) | "original" | "en" / "ru" / "uz" (written down in the language spoken,
+//                    then translated by Claude, or by free Google Translate without a key)
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -18,8 +18,9 @@ import { fixCallouts } from "./callouts.js";
 
 const run = promisify(execFile);
 const MODES = ["original", "en", "ru", "uz"];
-// Modes translated after Whisper (Whisper itself only translates into English): code -> name for Claude.
-const TRANSLATED = { ru: "Russian", uz: "Uzbek (Latin script)" };
+// Modes translated after Whisper: code -> name for Claude. English too: Whisper's own translation (-tr)
+// drops short callouts ("кт", "найс", "шорт") and merges the rest into one line.
+const TRANSLATED = { en: "English", ru: "Russian", uz: "Uzbek (Latin script)" };
 const T_COLOR = "#E8B04B";
 const CT_COLOR = "#5AA9FF";
 
@@ -85,8 +86,10 @@ export async function makeSubtitles({ rec, segment, options, pieces, size, bar, 
     "-m", config.whisperModel, "-f", wav, "-l", known?.language ?? "auto", "-oj", "-of", base, "-np",
     // No text carried from one piece to the next (stops "это не а это не а ..." loops), no [music]-style tokens.
     "-mc", "0", "-sns",
+    // One word per segment (-ml 1, split on words): the words are then put back together per voice
+    // piece. Without it Whisper wrote all pieces of a part as one line, given to the first speaker.
+    "-ml", "1", "-sow",
   ];
-  if (mode === "en") args.push("-tr");
   try {
     await transcribe(args);
   } catch (e) {
@@ -102,7 +105,7 @@ export async function makeSubtitles({ rec, segment, options, pieces, size, bar, 
   }
   const language = out?.result?.language ?? "";
   if (!known && language && speech >= LANGUAGE_SECONDS) jobLanguage.set(workDir, { language });
-  let lines = toLines(segments(out), windows);
+  let lines = toLines(byWindow(segments(out), windows), windows);
 
   // Who said it: with demo voice, the speaker of the piece; with the game sound, the player whose mic
   // was on for most of the line.
@@ -114,13 +117,14 @@ export async function makeSubtitles({ rec, segment, options, pieces, size, bar, 
     return null;
   }
 
+  // Callouts written the way players know them ("кт" -> "КТ") before any translation, so they survive it.
+  if (language === "ru") lines = lines.map((l) => ({ ...l, text: fixCallouts(l.text, segment?.mapName) }));
   if (TRANSLATED[mode] && language !== mode) {
     const texts = await translateLines(lines.map((l) => l.text), TRANSLATED[mode], mode, language);
     if (texts) lines = lines.map((l, i) => ({ ...l, text: texts[i] || l.text }));
   }
-  // Callouts written the way players know them ("кон" -> "КОН"), in Russian subtitles only: English
-  // ones keep "short" and "door" as words.
-  if (mode === "ru" || (mode === "original" && language === "ru")) {
+  // Russian subtitles from speech in another language: callouts written the Russian way too.
+  if (mode === "ru" && language !== "ru") {
     lines = lines.map((l) => ({ ...l, text: fixCallouts(l.text, segment?.mapName) }));
   }
 
@@ -139,6 +143,9 @@ const PAD_BEFORE = 0.3; // voice packets and the sound heard in the recording do
 const PAD_AFTER = 0.5;
 const JOIN_GAP = 0.6; // mic stretches closer than this are one piece
 const SILENCE = 2.0; // silence put between pieces: Whisper starts a new line for each
+const LEAD = 0.3; // silence before each piece, so a short word at its very start is not clipped
+const TARGET_PEAK = 0.85; // each piece is made this loud: quiet mics ("кт" said softly) were too quiet for Whisper
+const MAX_GAIN = 30;
 const MAX_LINE_SECONDS = 6;
 const LINE_CHARS = 48;
 const LANGUAGE_SECONDS = 6; // speech needed before a part's detected language is trusted for the next parts
@@ -166,13 +173,14 @@ export function speechWindows(talk, total) {
  */
 function speechOnly(windows) {
   const silence = Buffer.alloc(Math.round(SILENCE * RATE) * 2);
+  const lead = Buffer.alloc(Math.round(LEAD * RATE) * 2);
   const chunks = [];
   let at = 0;
   for (const w of windows) {
-    w.at = at;
+    w.at = at + LEAD;
     w.seconds = w.pcm.length / 2 / RATE;
-    chunks.push(w.pcm, silence);
-    at += w.seconds + SILENCE;
+    chunks.push(lead, louder(w.pcm), silence);
+    at += LEAD + w.seconds + SILENCE;
   }
   const data = Buffer.concat(chunks);
   const head = Buffer.alloc(44);
@@ -189,6 +197,54 @@ function speechOnly(windows) {
   head.write("data", 36);
   head.writeUInt32LE(data.length, 40);
   return Buffer.concat([head, data]);
+}
+
+/** Index of the window a stretch of the WAV belongs to: the one it overlaps most, else the nearest. */
+function windowOf(s, windows) {
+  let best = -1;
+  let bestScore = -Infinity;
+  windows.forEach((w, i) => {
+    const overlap = Math.min(s.to, w.at + w.seconds) - Math.max(s.from, w.at);
+    const score = overlap > 0 ? overlap : -Math.min(Math.abs(s.from - (w.at + w.seconds)), Math.abs(w.at - s.to));
+    if (score > bestScore) {
+      bestScore = score;
+      best = i;
+    }
+  });
+  return best;
+}
+
+/** Whisper's words joined back into one segment per voice piece (words keep their order). */
+export function byWindow(segs, windows) {
+  const out = [];
+  let lastWin = -1;
+  for (const s of segs) {
+    const win = windowOf(s, windows);
+    const prev = out[out.length - 1];
+    if (prev && win === lastWin) {
+      prev.text = `${prev.text} ${s.text}`.replace(/\s+([.,!?…])/g, "$1");
+      prev.to = Math.max(prev.to, s.to);
+    } else {
+      out.push({ ...s });
+    }
+    lastWin = win;
+  }
+  return out;
+}
+
+/** A copy of 16-bit PCM raised so its loudest sample reaches TARGET_PEAK (at most MAX_GAIN times). */
+function louder(pcm) {
+  const n = Math.floor(pcm.length / 2);
+  let peak = 0;
+  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(pcm.readInt16LE(i * 2)));
+  if (peak < 50) return pcm; // silence: nothing to raise
+  const gain = Math.min(MAX_GAIN, (TARGET_PEAK * 32767) / peak);
+  if (gain <= 1.05) return pcm;
+  const out = Buffer.alloc(n * 2);
+  for (let i = 0; i < n; i++) {
+    out.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(pcm.readInt16LE(i * 2) * gain))), i * 2);
+  }
+  return out;
 }
 
 /** Whisper's lines with their times in the speech-only WAV: [{ text, from, to }]. */

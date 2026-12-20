@@ -1,3 +1,4 @@
+import { trimAfterKills } from "./shots.js";
 import fs from "node:fs";
 import path from "node:path";
 import { config, videoSettings } from "./config.js";
@@ -14,7 +15,8 @@ export async function render(job, report) {
   fs.mkdirSync(workDir, { recursive: true });
   // Kept so the job can be re-run with `npm run replay` while debugging.
   fs.writeFileSync(path.join(workDir, "job.json"), JSON.stringify(job, null, 2));
-  const segments = job.segments ?? [];
+  // Each piece ends 0.5 s after its last kill (see trimAfterKills).
+  const segments = (job.segments ?? []).map((s) => trimAfterKills(s));
   if (segments.length === 0) throw new Error("Job has no segments");
   const video = videoSettings(job.options);
   log(`job ${job.jobId}: ${job.kind} "${job.title ?? ""}" with ${segments.length} segment(s), ${video.label}`);

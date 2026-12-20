@@ -27,6 +27,30 @@ const MIN_SHOT = 0.3; // shorter pieces of the player's view are dropped
 
 export const CAMERAS = ["pov", "enemy", "killcam", "replays"];
 
+const AFTER_LAST_KILL = 0.5; // seconds kept after the enemy dies before a piece of the player's view ends
+
+/**
+ * The highlight with each of its windows ending 0.5 s after the last kill in it, so the video does not
+ * run on after the enemy dies (the camera moving to the next player, the player walking away, round end).
+ * Windows without a kill and highlights without kill ticks are left as they are.
+ */
+export function trimAfterKills(segment, tickRate = 64) {
+  const kills = (Array.isArray(segment.killTicks) ? segment.killTicks : []).filter((t) => Number.isFinite(t));
+  if (kills.length === 0) return segment;
+  const keep = Math.round(AFTER_LAST_KILL * tickRate);
+  const cut = ([a, b]) => {
+    const inside = kills.filter((t) => t >= a && t <= b);
+    return inside.length ? [a, Math.min(b, Math.max(...inside) + keep)] : [a, b];
+  };
+  const parts = Array.isArray(segment.parts) ? segment.parts.filter((p) => p?.length === 2 && p[1] > p[0]) : [];
+  if (parts.length > 0) {
+    const trimmed = parts.map(cut);
+    return { ...segment, parts: trimmed, endTick: Math.max(...trimmed.map((p) => p[1])) };
+  }
+  const [, endTick] = cut([segment.startTick, segment.endTick]);
+  return { ...segment, endTick };
+}
+
 /** The player's kills with known victims, in order: [{ tick, victim }]. */
 export function knownKills(segment) {
   const ticks = Array.isArray(segment.killTicks) ? segment.killTicks : [];
