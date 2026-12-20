@@ -122,6 +122,8 @@ export async function makeSubtitles({ rec, segment, options, pieces, size, bar, 
   if (TRANSLATED[mode] && language !== mode) {
     const texts = await translateLines(lines.map((l) => l.text), TRANSLATED[mode], mode, language);
     if (texts) lines = lines.map((l, i) => ({ ...l, text: texts[i] || l.text }));
+    // Russian callout spellings a translator left as they were: English players write them in Latin letters.
+    if (mode === "en") lines = lines.map((l) => ({ ...l, text: l.text.replace(/(?<![\p{L}\p{N}])КТ(?![\p{L}\p{N}])/gu, "CT").replace(/(?<![\p{L}\p{N}])СИ ТИ(?![\p{L}\p{N}])/gu, "CT spawn") }));
   }
   // Russian subtitles from speech in another language: callouts written the Russian way too.
   if (mode === "ru" && language !== "ru") {
