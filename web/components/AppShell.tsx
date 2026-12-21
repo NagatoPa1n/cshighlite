@@ -7,9 +7,10 @@ import { api, ApiError } from "@/lib/api";
 import { longDate, timeAgo } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useSlidePill, useSlidePillsIn } from "@/lib/useSlidePill";
-import type { Me } from "@/lib/types";
+import type { Me, TelegramLink } from "@/lib/types";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { LogoMark } from "./Logo";
+import { TG_INIT_EVENT, telegramInitData } from "./TelegramMiniApp";
 
 interface MeContextValue {
   me: Me;
@@ -54,6 +55,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // Option bars on every page (format, camera, FPS, voice…): the orange pick slides too.
   const mainRef = useRef<HTMLElement>(null);
   useSlidePillsIn(mainRef, ".segmented", "button.on", Boolean(me));
+  useTelegramMiniAppLink(Boolean(me));
 
   // Close the account sheet when the page changes.
   useEffect(() => setAccountOpen(false), [pathname]);
@@ -247,6 +249,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 <span className="field-label">{t.common.language}</span>
                 <LanguageSwitcher />
               </div>
+              <TelegramRow />
               <a href="https://www.instagram.com/cshighliteuz/" target="_blank" rel="noopener me" className="btn btn-ghost btn-block sheet-ig">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg>
                 Instagram @cshighliteuz
@@ -260,4 +263,75 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </div>
     </MeContext.Provider>
   );
+}
+
+/** Account sheet row: connect @CSHighliteBot so finished videos come to Telegram, or show that it is connected. */
+function TelegramRow() {
+  const { t } = useI18n();
+  const [info, setInfo] = useState<TelegramLink | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const load = () => api.telegramLink().then((i) => alive && setInfo(i)).catch(() => {});
+    load();
+    // Back from Telegram after pressing Start: show the new state.
+    const onFocus = () => load();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      alive = false;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, []);
+  if (!info?.enabled) return null;
+  const icon = (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M21.9 4.3 18.7 19.4c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.2 13.1 1.4 11.6c-1-.3-1.1-1 .2-1.5L20.6 2.8c.9-.3 1.6.2 1.3 1.5z" />
+    </svg>
+  );
+  if (info.linked) {
+    return (
+      <div className="sheet-tg">
+        <span className="sheet-tg-text">
+          {icon}
+          <span>
+            <b>{t.shell.tgLinked} ✓</b>
+            <small className="muted">{info.username ? `@${info.username} · ` : ""}{t.shell.tgLinkedHint}</small>
+          </span>
+        </span>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={busy}
+                onClick={() => { setBusy(true); api.telegramUnlink().then(setInfo).catch(() => {}).finally(() => setBusy(false)); }}>
+          {t.shell.tgUnlink}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <a href={info.linkUrl ?? `https://t.me/${info.bot}`} target="_blank" rel="noopener" className="btn btn-ghost btn-block sheet-ig"
+       title={t.shell.tgConnectHint(info.bot)}>
+      {icon}
+      {t.shell.tgConnect}
+    </a>
+  );
+}
+
+/** Opened as the Telegram Mini App: connect this account to that Telegram user once, right after sign-in. */
+function useTelegramMiniAppLink(signedIn: boolean) {
+  useEffect(() => {
+    if (!signedIn) return;
+    const link = () => {
+      const initData = telegramInitData();
+      if (!initData) return;
+      try {
+        if (sessionStorage.getItem("cshl_tg_linked") === "1") return;
+        sessionStorage.setItem("cshl_tg_linked", "1");
+      } catch {
+        return;
+      }
+      api.telegramMiniApp(initData).catch(() => {});
+    };
+    link();
+    // Telegram's script can finish loading after the account did.
+    window.addEventListener(TG_INIT_EVENT, link);
+    return () => window.removeEventListener(TG_INIT_EVENT, link);
+  }, [signedIn]);
 }

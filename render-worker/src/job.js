@@ -6,7 +6,7 @@ import { config, videoSettings } from "./config.js";
 import { Cs2 } from "./cs2.js";
 import { getDemo } from "./demo.js";
 import { INTRO_SECONDS, introPicture, recordFps } from "./cinematic.js";
-import { endScreen, finish, imageClip, prepareSegment, thumbnail, videoSize } from "./edit.js";
+import { endScreen, finish, imageClip, prepareSegment, telegramCopy, thumbnail, videoSize } from "./edit.js";
 import { log } from "./log.js";
 import { applyView, loadDemo, recordHighlight, setupRecording } from "./record.js";
 
@@ -106,10 +106,19 @@ export async function render(job, report) {
   report("ENCODING", 95);
   await upload(job.videoUploadUrl, final, "video/mp4");
   await upload(job.thumbnailUploadUrl, thumb, "image/jpeg");
+  // A copy small enough for the Telegram bot to send in chat (the bot falls back to a link without it).
+  if (job.telegramUploadUrl) {
+    try {
+      const small = await telegramCopy(final, path.join(workDir, "telegram.mp4"));
+      await upload(job.telegramUploadUrl, small, "video/mp4");
+    } catch (e) {
+      log(`Telegram copy skipped: ${e.message}`);
+    }
+  }
 
   // Keep the console log and final video of the last jobs for checking; drop the big recordings.
   for (const entry of fs.readdirSync(workDir)) {
-    if (entry.startsWith("seg-") || entry.startsWith("part-") || entry.startsWith("beat-") || entry === "joined.mp4") {
+    if (entry.startsWith("seg-") || entry.startsWith("part-") || entry.startsWith("beat-") || entry === "joined.mp4" || entry === "telegram.mp4") {
       fs.rmSync(path.join(workDir, entry), { recursive: true, force: true });
     }
   }

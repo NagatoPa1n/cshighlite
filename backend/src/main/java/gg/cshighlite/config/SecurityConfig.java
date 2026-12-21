@@ -53,6 +53,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/payments/config").permitAll()
                 // Website visit counting (StatsController), also before sign-in.
                 .requestMatchers(gg.cshighlite.stats.StatsController.VISIT).permitAll()
+                // Telegram's servers call this; checked with the webhook secret (TelegramController).
+                .requestMatchers(gg.cshighlite.telegram.TelegramController.WEBHOOK).permitAll()
                 .anyRequest().authenticated())
             .oauth2Login(login -> login
                 .authorizationEndpoint(ep -> ep.authorizationRequestResolver(resolver))
@@ -73,7 +75,8 @@ public class SecurityConfig {
                 .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler()))
             // The frontend reads the XSRF-TOKEN cookie and sends it back as the X-XSRF-TOKEN header.
             .csrf(csrf -> csrf
-                .ignoringRequestMatchers(PAYME_CALLBACK, gg.cshighlite.stats.StatsController.VISIT)
+                .ignoringRequestMatchers(PAYME_CALLBACK, gg.cshighlite.stats.StatsController.VISIT,
+                        gg.cshighlite.telegram.TelegramController.WEBHOOK)
                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()));
 

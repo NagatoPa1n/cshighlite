@@ -53,6 +53,7 @@ public class RenderService {
     private final AppProperties props;
     private final ObjectMapper json;
     private final ReplayStore replays;
+    private final gg.cshighlite.telegram.TelegramService telegram;
 
     /** One render job per highlight. */
     @Transactional
@@ -150,6 +151,14 @@ public class RenderService {
             job.setProgress(100);
             job.setVideoKey(videoKey(job.getId()));
             job.setThumbnailKey(thumbnailKey(job.getId()));
+            // The finished video to the player's Telegram chat, once saved (runs in the background).
+            UUID done = job.getId();
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    telegram.sendRenderLater(done);
+                }
+            });
         }
         if (status == RenderJob.Status.FAILED) {
             job.setError(event.error() == null ? "Render failed" : event.error());
@@ -264,7 +273,9 @@ public class RenderService {
         RenderJobMessage msg = new RenderJobMessage(job.getId(), kind.name(), title, options, segments,
                 storage.internalPutUrl(videoKey(job.getId()), Duration.ofHours(12)),
                 storage.internalPutUrl(thumbnailKey(job.getId()), Duration.ofHours(12)),
-                outro(user, kind, title, list, options));
+                outro(user, kind, title, list, options),
+                user.getTelegramChatId() != null && telegram.enabled()
+                        ? storage.internalPutUrl(telegramKey(job.getId()), Duration.ofHours(12)) : null);
 
         // Send to the workers only once the job is saved.
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -358,6 +369,7 @@ public class RenderService {
 
     private static String videoKey(UUID id) { return "videos/" + id + ".mp4"; }
     private static String thumbnailKey(UUID id) { return "thumbnails/" + id + ".jpg"; }
+    public static String telegramKey(UUID id) { return "telegram/" + id + ".mp4"; }
 
     private static ResponseStatusException bad(String msg) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, msg);

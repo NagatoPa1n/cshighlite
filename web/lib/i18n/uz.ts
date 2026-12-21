@@ -125,6 +125,11 @@ const uz: Dict = {
     synced: (ago) => ` · FACEIT bilan sinxronlandi: ${ago}`,
     notSynced: " · hali sinxronlanmagan",
     signOut: "Chiqish",
+    tgConnect: "Videolarni Telegramda olish",
+    tgConnectHint: (bot: string) => `Tayyor videolar Telegramda @${bot} chatiga keladi`,
+    tgLinked: "Telegram ulangan",
+    tgLinkedHint: "Tayyor videolar Telegramingizga keladi",
+    tgUnlink: "Uzish",
   },
 
   landing: {

@@ -127,6 +127,11 @@ const ru: Dict = {
     synced: (ago) => ` · синхронизировано с FACEIT ${ago}`,
     notSynced: " · ещё не синхронизировано",
     signOut: "Выйти",
+    tgConnect: "Получать видео в Telegram",
+    tgConnectHint: (bot: string) => `Готовые видео будут приходить в чат с @${bot}`,
+    tgLinked: "Telegram подключён",
+    tgLinkedHint: "Готовые видео приходят вам в Telegram",
+    tgUnlink: "Отключить",
   },
 
   landing: {

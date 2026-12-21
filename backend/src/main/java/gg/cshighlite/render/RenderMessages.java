@@ -22,7 +22,8 @@ public final class RenderMessages {
             List<Segment> segments, // in play order
             String videoUploadUrl,  // presigned PUT for the finished MP4
             String thumbnailUploadUrl,
-            Outro outro) {}         // end screen added after the last clip; null = none
+            Outro outro,
+            String telegramUploadUrl) {} // presigned PUT for a copy under Telegram's 50 MB bot limit; null = none         // end screen added after the last clip; null = none
 
     /**
      * End screen shown for {@code seconds} after the clip: the player's FACEIT level and ELO,

@@ -467,3 +467,21 @@ export async function endScreen(outro, options, outFile, workDir, video) {
   log(`end screen: ${outro.nickname ?? "player"}, level ${outro.level ?? "?"}, ${secs}s`);
   return outFile;
 }
+
+/** Telegram lets bots send files of at most 50 MB. Returns the final video itself when it is small enough,
+ *  otherwise a re-encoded copy aimed at about 46 MB (same size and frame rate, lower bitrate). */
+export const TELEGRAM_LIMIT = 48 * 1024 * 1024;
+export async function telegramCopy(final, outFile) {
+  if (fs.statSync(final).size <= TELEGRAM_LIMIT) return final;
+  const seconds = Math.max(1, await duration(final));
+  const audioKbps = 128;
+  const videoKbps = Math.max(300, Math.floor((46 * 1024 * 1024 * 8) / seconds / 1000) - audioKbps);
+  const rate = `${videoKbps}k`;
+  const video = config.videoEncoder === "h264_nvenc"
+    ? ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "cbr", "-b:v", rate, "-maxrate", rate, "-bufsize", `${videoKbps * 2}k`]
+    : ["-c:v", "libx264", "-preset", "veryfast", "-b:v", rate, "-maxrate", rate, "-bufsize", `${videoKbps * 2}k`];
+  await ffmpeg(["-i", final, ...video, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", `${audioKbps}k`, "-movflags", "+faststart", outFile]);
+  const size = fs.statSync(outFile).size;
+  if (size > 49 * 1024 * 1024) throw new Error(`Telegram copy is still ${(size / 1e6).toFixed(1)} MB`);
+  return outFile;
+}

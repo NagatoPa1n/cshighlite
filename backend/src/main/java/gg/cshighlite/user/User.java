@@ -80,4 +80,18 @@ public class User {
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
+
+    /** Private chat with @CSHighliteBot (same as the Telegram user id); null = not linked. */
+    @Column(name = "telegram_chat_id", unique = true)
+    private Long telegramChatId;
+
+    @Column(name = "telegram_username")
+    private String telegramUsername;
+
+    /** Language for bot messages: uz, ru or en (from Telegram). */
+    @Column(name = "telegram_lang")
+    private String telegramLang;
+
+    @Column(name = "telegram_linked_at")
+    private Instant telegramLinkedAt;
 }

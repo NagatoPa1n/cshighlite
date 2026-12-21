@@ -126,6 +126,11 @@ const en = {
     synced: (ago: string) => ` · synced with FACEIT ${ago}`,
     notSynced: " · not synced yet",
     signOut: "Sign out",
+    tgConnect: "Get videos in Telegram",
+    tgConnectHint: (bot: string) => `Your finished videos come to @${bot} in Telegram`,
+    tgLinked: "Telegram connected",
+    tgLinkedHint: "Finished videos come to your Telegram chat",
+    tgUnlink: "Disconnect",
   },
 
   landing: {

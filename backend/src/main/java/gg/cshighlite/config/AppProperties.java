@@ -10,7 +10,18 @@ public record AppProperties(
         Sync sync,
         Limits limits,
         Render render,
-        Payments payments) {
+        Payments payments,
+        Telegram telegram) {
+
+    /**
+     * The Telegram bot (@CSHighliteBot): Mini App button and finished videos sent to linked chats.
+     * Off until botToken is set. webhookSecret: random text Telegram sends back with every update.
+     */
+    public record Telegram(String botToken, String botUsername, String webhookSecret) {
+        public boolean enabled() {
+            return botToken != null && !botToken.isBlank();
+        }
+    }
 
     /**
      * downloadsToken: the access token with the Downloads API scope that FACEIT gives with Downloads API

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
+import TelegramMiniApp from "@/components/TelegramMiniApp";
 import VisitTracker from "@/components/VisitTracker";
 import { I18nProvider } from "@/lib/i18n";
 import en from "@/lib/i18n/en";
@@ -53,6 +54,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ORG_LD }} />
         <I18nProvider initial={locale}>{children}</I18nProvider>
         <VisitTracker />
+        <TelegramMiniApp />
       </body>
     </html>
   );

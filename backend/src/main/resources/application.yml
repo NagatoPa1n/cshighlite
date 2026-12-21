@@ -67,6 +67,11 @@ management:
 
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  telegram:
+    # From @BotFather. Empty: the bot is off.
+    bot-token: ${TELEGRAM_BOT_TOKEN:}
+    bot-username: ${TELEGRAM_BOT_USERNAME:CSHighliteBot}
+    webhook-secret: ${TELEGRAM_WEBHOOK_SECRET:}
   faceit:
     api-key: ${FACEIT_API_KEY:}
     data-base-url: https://open.faceit.com/data/v4

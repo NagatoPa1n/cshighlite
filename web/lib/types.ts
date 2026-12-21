@@ -189,6 +189,15 @@ export interface AdminPaymentOrder {
 }
 
 /** The owner's website numbers (/admin/stats). */
+/** GET /api/telegram/link: whether the bot is set up and this account gets its videos there. */
+export interface TelegramLink {
+  enabled: boolean;
+  linked: boolean;
+  username: string | null;
+  bot: string;
+  linkUrl: string | null;
+}
+
 export interface AdminStats {
   today: { views: number; visitors: number };
   week: { views: number; visitors: number };
