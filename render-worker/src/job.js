@@ -1,3 +1,4 @@
+import { keepAwake } from "./awake.js";
 import { trimAfterKills } from "./shots.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -28,6 +29,8 @@ export async function render(job, report) {
     if (!demos.has(s.matchId)) demos.set(s.matchId, await getDemo(s.matchId, s.demoUrl));
   }
 
+  // Screen and PC stay on while CS2 records (a sleeping or locked screen makes CS2 draw at 2-3 fps).
+  const letSleep = keepAwake();
   const cs2 = new Cs2(path.join(workDir, "cs2-console.log"));
   const recordings = [];
   try {
@@ -59,6 +62,7 @@ export async function render(job, report) {
       report("RECORDING", 5 + Math.round(((i + 1) / segments.length) * 65));
     }
   } finally {
+    letSleep();
     await cs2.quit();
   }
 

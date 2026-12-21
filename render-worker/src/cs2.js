@@ -226,7 +226,11 @@ export class Cs2 {
       const w = { pattern, from: this.received, resolve, reject, timer: null };
       w.timer = setTimeout(() => {
         this.waiters = this.waiters.filter((x) => x !== w);
-        reject(new Error(`Timed out waiting for CS2 (${pattern})`));
+        // CS2's window not shown (screen off or locked, window minimized): every frame waits for Windows.
+        const hidden = (this.buffer.match(/QueuePresentAndWait\(\) looped/g) ?? []).length > 20;
+        reject(new Error(hidden
+          ? "CS2 could not draw: its window was not on screen (screen off or locked, or CS2 minimized). Keep the PC unlocked with CS2 visible while it renders, then try again."
+          : `Timed out waiting for CS2 (${pattern})`));
       }, timeoutMs);
       this.waiters.push(w);
     });
