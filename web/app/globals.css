@@ -1311,7 +1311,6 @@ select.chip { padding: 0 32px 0 14px; min-height: 36px; }
 .vp-seek { --at: 0%; position: relative; flex: 1; min-width: 0; height: 32px; margin: 0 10px; }
 .vp-track { position: absolute; left: 0; right: 0; top: 13px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.28); }
 .vp-track b { position: absolute; left: 0; top: 0; bottom: 0; width: var(--at); border-radius: 999px; background: linear-gradient(90deg, #c93f00, #ff5a00 70%, #ff7a2e); box-shadow: 0 0 12px rgba(255, 90, 0, 0.5); }
-.vp-track i { position: absolute; top: -3px; width: 3px; height: 12px; margin-left: -1.5px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.55); }
 .vp-track::after { content: ""; position: absolute; left: var(--at); top: -4px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
 .vp-seek input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
 .vp-seek:has(input:focus-visible) .vp-track { outline: 2px solid var(--accent); outline-offset: 5px; }

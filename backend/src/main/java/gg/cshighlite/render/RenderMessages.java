@@ -60,9 +60,6 @@ public final class RenderMessages {
     /** One stretch of a player talking on voice chat, in demo ticks. team: "T" or "CT". */
     public record VoiceLine(String name, String team, int startTick, int endTick) {}
 
-    /**
-     * status: RECORDING, ENCODING, DONE or FAILED; progress 0-100.
-     * kills: with DONE, when each kill happens in the finished video (seconds); null = unknown (older workers).
-     */
-    public record RenderEvent(UUID jobId, String status, int progress, String error, List<Double> kills) {}
+    /** status: RECORDING, ENCODING, DONE or FAILED; progress 0-100. */
+    public record RenderEvent(UUID jobId, String status, int progress, String error) {}
 }

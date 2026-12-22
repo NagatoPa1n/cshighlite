@@ -151,24 +151,7 @@ export function counterMoments(kills, pieces) {
   return out;
 }
 
-/** Finished video file -> when each kill happens in it (seconds). Filled by finish(). */
-export const videoKills = new Map();
-
-/**
- * When each kill happens in the joined video. parts: [{ length, kills }] in play order (the intro and end
- * screen have no kills); overlap: seconds two neighbours share during a transition.
- */
-export function killMarks(parts, overlap = 0) {
-  const out = [];
-  let start = 0;
-  for (const { length, kills } of parts) {
-    for (const k of kills) if (k >= 0 && k <= length) out.push(Math.round((start + k) * 10) / 10);
-    start += length - overlap;
-  }
-  return out.sort((a, b) => a - b);
-}
-
-/** What finish() and killMarks() need to know about each prepared part: when its kills land (seconds). */
+/** What finish() needs to know about each prepared part: where its last kill lands (seconds). */
 export const partInfo = new Map();
 
 /**
@@ -317,11 +300,7 @@ export async function prepareSegment(rec, options, outFile, video, extra = {}) {
     "-map", "[v]", "-map", "[a]", "-t", (total + added + 1).toFixed(3),
     ...encoderArgs(video), ...AUDIO_ARGS, "-shortest", outFile,
   ], subs ? extra.workDir : undefined);
-  partInfo.set(outFile, {
-    lastKill: mapTime(pieces, Math.max(...kills)),
-    // Only kills we really know the time of: they become the marks on the website's video player.
-    kills: knownKills.length > 0 ? counterMoments(knownKills, pieces).map((m) => m.at) : [],
-  });
+  partInfo.set(outFile, { lastKill: mapTime(pieces, Math.max(...kills)) });
   return outFile;
 }
 
@@ -353,15 +332,6 @@ export async function finish(parts, options, outFile, workDir, video) {
 
   if (parts.length > 1 && music && options?.beatSync) {
     parts = await syncToBeat(parts, music, transition === "cut" ? 0 : TRANSITION_SECONDS, workDir);
-  }
-
-  try {
-    videoKills.set(outFile, killMarks(
-      await Promise.all(parts.map(async (p) => ({ length: await duration(p), kills: partInfo.get(p)?.kills ?? [] }))),
-      transition === "cut" ? 0 : TRANSITION_SECONDS,
-    ));
-  } catch (e) {
-    log(`kill marks skipped: ${e.message}`);
   }
 
   if (parts.length > 1) {
@@ -433,7 +403,6 @@ async function syncToBeat(parts, music, overlap, workDir) {
     }
     const cut = path.join(workDir, `beat-${i + 1}.mp4`);
     await ffmpeg(["-i", p, "-t", wanted[i].toFixed(3), "-c", "copy", cut]);
-    partInfo.set(cut, partInfo.get(p));
     out.push(cut);
   }
   const moved = wanted.filter((w, i) => lengths[i] - w >= 0.02).length;

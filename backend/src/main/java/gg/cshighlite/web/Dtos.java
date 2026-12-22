@@ -77,8 +77,7 @@ public final class Dtos {
 
     public record RenderDto(UUID id, String kind, String title, String status, int progress, String error,
                             List<Long> highlightIds, String videoUrl, String downloadUrl,
-                            String thumbnailUrl, Instant createdAt,
-                            List<Double> killTimes) { // seconds into the video; empty = unknown
+                            String thumbnailUrl, Instant createdAt) {
         /** Without links: for jobs that aren't finished or lists that don't show videos. */
         public static RenderDto of(RenderJob j) {
             return of(j, null, null, null);
@@ -87,7 +86,7 @@ public final class Dtos {
         public static RenderDto of(RenderJob j, String videoUrl, String downloadUrl, String thumbnailUrl) {
             return new RenderDto(j.getId(), j.getKind().name(), j.getTitle(), j.getStatus().name(),
                     j.getProgress(), j.getError(), j.highlightIdList(), videoUrl, downloadUrl, thumbnailUrl,
-                    j.getCreatedAt(), j.killTimeList());
+                    j.getCreatedAt());
         }
     }
 }

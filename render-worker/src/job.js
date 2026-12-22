@@ -6,11 +6,11 @@ import { config, videoSettings } from "./config.js";
 import { Cs2 } from "./cs2.js";
 import { getDemo } from "./demo.js";
 import { INTRO_SECONDS, introPicture, recordFps } from "./cinematic.js";
-import { endScreen, finish, imageClip, prepareSegment, telegramCopy, thumbnail, videoKills, videoSize } from "./edit.js";
+import { endScreen, finish, imageClip, prepareSegment, telegramCopy, thumbnail, videoSize } from "./edit.js";
 import { log } from "./log.js";
 import { applyView, loadDemo, recordHighlight, setupRecording } from "./record.js";
 
-/** Records and edits one job. report(status, progress) is called along the way. Returns when each kill happens in the video (seconds). */
+/** Records and edits one job. report(status, progress) is called along the way. */
 export async function render(job, report) {
   const workDir = path.join(config.workDir, "jobs", job.jobId);
   fs.mkdirSync(workDir, { recursive: true });
@@ -122,7 +122,6 @@ export async function render(job, report) {
       fs.rmSync(path.join(workDir, entry), { recursive: true, force: true });
     }
   }
-  return videoKills.get(final) ?? [];
 }
 
 async function upload(url, file, contentType) {

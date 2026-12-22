@@ -14,10 +14,9 @@ function clock(seconds: number): string {
 }
 
 /**
- * CSHighlite's video player: one floating glass bar with play, time, a seek bar with a mark for each kill,
- * slow motion, sound and full screen. kills: seconds into the video (empty for older videos).
+ * CSHighlite's video player: one floating glass bar with play, time, a seek bar, slow motion, sound and full screen.
  */
-export default function VideoPlayer({ src, poster, kills = [] }: { src: string; poster?: string; kills?: number[] }) {
+export default function VideoPlayer({ src, poster }: { src: string; poster?: string }) {
   const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -173,10 +172,7 @@ export default function VideoPlayer({ src, poster, kills = [] }: { src: string; 
         </button>
         <span className="vp-time" ref={time}>0:00 / {clock(length)}</span>
         <span className="vp-seek">
-          <span className="vp-track" aria-hidden="true">
-            <b />
-            {length > 0 && kills.filter((k) => k <= length).map((k, i) => <i key={i} style={{ left: `${(k / length) * 100}%` }} />)}
-          </span>
+          <span className="vp-track" aria-hidden="true"><b /></span>
           <input ref={seek} type="range" min={0} max={length || 1} step={0.05} defaultValue={0} aria-label={t.player.seek}
                  onChange={(e) => jump(Number(e.target.value))} />
         </span>

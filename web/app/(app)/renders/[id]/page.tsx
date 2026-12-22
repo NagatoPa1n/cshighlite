@@ -98,7 +98,7 @@ export default function RenderPage() {
           {done ? (
             <div className="player">
               <span className="clip-kind player-kind">{kindLabel}</span>
-              <VideoPlayer src={render.videoUrl!} poster={render.thumbnailUrl ?? undefined} kills={render.killTimes} />
+              <VideoPlayer src={render.videoUrl!} poster={render.thumbnailUrl ?? undefined} />
             </div>
           ) : render.status === "FAILED" ? (
             <div className="rendering">
