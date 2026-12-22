@@ -7,7 +7,7 @@ import en from "@/lib/i18n/en";
 import { isLocale, LOCALE_COOKIE, localeFromAcceptLanguage, type Locale } from "@/lib/i18n/locales";
 import ru from "@/lib/i18n/ru";
 import uz from "@/lib/i18n/uz";
-import { TG_THEME_COOKIE, TG_THEME_SCRIPT, THEME_BG, THEME_COOKIE, themeFrom, type Theme } from "@/lib/theme";
+import { DEFAULT_THEME, TG_THEME_COOKIE, THEME_BG, THEME_COOKIE, THEME_SCRIPT, themeFrom, type Theme } from "@/lib/theme";
 import "./globals.css";
 
 const META = { en: en.meta, ru: ru.meta, uz: uz.meta };
@@ -19,14 +19,23 @@ async function currentLocale(): Promise<Locale> {
   return localeFromAcceptLanguage((await headers()).get("accept-language"));
 }
 
-/** The mode picked with the switcher (cookie); in the Mini App else Telegram's mode; else dark. */
-async function currentTheme(): Promise<Theme> {
+/** The mode picked with the switcher (cookie), else Telegram's in the Mini App. Undefined: the device's mode, which only the browser knows. */
+async function knownTheme(): Promise<Theme | undefined> {
   const jar = await cookies();
-  return themeFrom(jar.get(THEME_COOKIE)?.value || jar.get(TG_THEME_COOKIE)?.value);
+  const value = jar.get(THEME_COOKIE)?.value || jar.get(TG_THEME_COOKIE)?.value;
+  return value ? themeFrom(value) : undefined;
 }
 
 export async function generateViewport(): Promise<Viewport> {
-  return { width: "device-width", initialScale: 1, themeColor: THEME_BG[await currentTheme()] };
+  const theme = await knownTheme();
+  return {
+    width: "device-width",
+    initialScale: 1,
+    themeColor: theme ? THEME_BG[theme] : [
+      { media: "(prefers-color-scheme: light)", color: THEME_BG.light },
+      { media: "(prefers-color-scheme: dark)", color: THEME_BG.dark },
+    ],
+  };
 }
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -59,11 +68,11 @@ const ORG_LD = JSON.stringify({
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await currentLocale();
   const os = await currentOs();
-  const theme = await currentTheme();
+  const theme = (await knownTheme()) ?? DEFAULT_THEME;
   return (
     <html lang={locale} data-os={os} data-theme={theme} suppressHydrationWarning>
       <body>
-        <script dangerouslySetInnerHTML={{ __html: TG_THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ORG_LD }} />
         <I18nProvider initial={locale}>{children}</I18nProvider>
         <VisitTracker />

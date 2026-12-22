@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { THEME_BG, themeFrom } from "@/lib/theme";
-import { currentTheme, followTelegramTheme, onThemeChange } from "./ThemeSwitcher";
+import { currentTheme, followDeviceTheme, followTelegramTheme, onThemeChange } from "./ThemeSwitcher";
 
 /**
  * When the site is opened as the @CSHighliteBot Mini App, Telegram puts #tgWebAppData=... in the address.
@@ -34,7 +34,7 @@ export default function TelegramMiniApp() {
     } catch {
       /* private mode: only the first page counts */
     }
-    if (!inTelegram) return;
+    if (!inTelegram) return followDeviceTheme();
     document.documentElement.dataset.tg = "1";
     const paint = () => {
       const app = window.Telegram?.WebApp;

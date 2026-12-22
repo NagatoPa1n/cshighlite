@@ -16,26 +16,39 @@ export function onThemeChange(callback: () => void): () => void {
 }
 
 /**
- * A click on the switch. In the Mini App, picking the mode Telegram is in means "follow Telegram" again,
+ * A click on the switch. Picking the mode the device (or Telegram) is in means "follow it" again,
  * so the saved choice is removed; picking the other one is remembered.
  */
 function setTheme(theme: Theme) {
-  const follow = document.documentElement.dataset.tgTheme === theme;
+  const follow = document.documentElement.dataset.autoTheme === theme;
   document.cookie = `${THEME_COOKIE}=${follow ? "" : theme}; path=/; max-age=${follow ? 0 : 31536000}; samesite=lax`;
   show(theme);
 }
 
-/** Telegram told us its mode (on opening, or because the person just changed it). */
-export function followTelegramTheme(theme: Theme) {
-  document.documentElement.dataset.tgTheme = theme;
-  document.cookie = `${TG_THEME_COOKIE}=${theme}; path=/; samesite=lax`;
+/** The device's or Telegram's mode is known or has just changed: use it unless the visitor picked one. */
+function setAutoTheme(theme: Theme) {
+  document.documentElement.dataset.autoTheme = theme;
   const picked = document.cookie.split("; ").some((c) => c.startsWith(`${THEME_COOKIE}=`));
   if (!picked && currentTheme() !== theme) show(theme);
 }
 
+export function followTelegramTheme(theme: Theme) {
+  document.cookie = `${TG_THEME_COOKIE}=${theme}; path=/; samesite=lax`;
+  setAutoTheme(theme);
+}
+
+/** Follows the phone's or computer's mode while the page is open. Returns the function that stops it. */
+export function followDeviceTheme(): () => void {
+  const light = window.matchMedia("(prefers-color-scheme: light)");
+  const follow = () => setAutoTheme(light.matches ? "light" : "dark");
+  follow();
+  light.addEventListener("change", follow);
+  return () => light.removeEventListener("change", follow);
+}
+
 function show(theme: Theme) {
   document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_BG[theme]);
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", THEME_BG[theme]));
 }
 
 /** Moon / sun buttons. */
