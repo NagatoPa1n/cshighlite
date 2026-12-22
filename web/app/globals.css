@@ -1556,10 +1556,36 @@ body { background: radial-gradient(ellipse at 80% 0%, rgb(255 90 0 / calc(0.10 *
   transform: translate(var(--pill-x), var(--pill-y));
 }
 .has-pill > * { position: relative; z-index: 1; }
-.pill-ready::before {
-  transition: transform 0.42s cubic-bezier(0.34, 1.36, 0.5, 1), width 0.42s cubic-bezier(0.34, 1.36, 0.5, 1),
-              height 0.3s ease, background-color 0.3s ease;
+.has-pill { touch-action: pan-y; } /* sideways drags move the bubble, up and down still scrolls the page */
+.has-pill > a, .has-pill > button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+
+/* While it travels or is dragged, the pill is a glass bubble that enlarges and lights what is under it */
+.has-pill > .pill-lens {
+  position: absolute; left: 0; top: 0; z-index: 3; overflow: hidden; pointer-events: none; will-change: transform, width;
+  border-radius: 999px; background: linear-gradient(180deg, #3a3a41, #27272c 45%, #313137);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.4);
 }
+html[data-theme="light"] .has-pill > .pill-lens {
+  background: linear-gradient(180deg, #ffffff, #eeeeee 45%, #fafafa);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.2), 0 1px 3px rgb(0 0 0 / 0.16);
+}
+/* The rim: bright on top, a little orange on one side and blue on the other, like light bending in thick glass */
+.pill-lens::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.28), inset 0 2px 3px rgb(255 255 255 / 0.4), inset 0 -2px 4px rgb(255 255 255 / 0.12),
+              inset 5px 0 7px -4px rgb(255 120 40 / 0.75), inset -5px 0 7px -4px rgb(90 170 255 / 0.7);
+}
+html[data-theme="light"] .pill-lens::after {
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.14), inset 0 2px 3px #fff, inset 0 -3px 5px rgb(0 0 0 / 0.07),
+              inset 5px 0 7px -4px rgb(255 100 20 / 0.7), inset -5px 0 7px -4px rgb(40 130 240 / 0.65);
+}
+.pill-lens-items { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.pill-lens-items > * { background: transparent !important; border-color: transparent !important; box-shadow: none !important; color: var(--accent-text) !important; transition: none !important; }
+.pill-lens-items > :disabled { color: var(--muted) !important; }
+.pill-lens-items > .side-link svg { stroke: var(--accent); }
+/* The new choice keeps its plain color until the bubble has landed on it */
+.pill-move.segmented button.on, .pill-move.lang-switch button.on, .pill-move.chips .chip.on, .pill-move.rp-speeds button.on, .pill-move.theme-switch button { color: var(--muted) !important; }
+.pill-lift::before { opacity: 0; }
 
 /* EN · RU · UZ */
 .lang-switch.has-pill::before { background: var(--accent); border-radius: 999px; box-shadow: 0 2px 10px rgba(255, 90, 0, 0.35); }
@@ -1578,15 +1604,11 @@ body { background: radial-gradient(ellipse at 80% 0%, rgb(255 90 0 / calc(0.10 *
 html[data-os="ios"] .tabbar.has-pill::before { background: rgb(var(--ov) / 0.12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22); }
 html[data-os="android"] .tabbar.has-pill::before { background: rgba(255, 90, 0, 0.18); border-radius: 26px; }
 
-/* Icon pops when its tab becomes active; buttons press in when tapped */
-@keyframes nav-pop { 0% { transform: scale(1); } 40% { transform: scale(1.22) translateY(-2px); } 100% { transform: scale(1); } }
-.tab.active svg, .side-link.active svg { animation: nav-pop 0.42s cubic-bezier(0.34, 1.36, 0.5, 1); }
+/* Buttons press in when tapped */
 .tab:active, .side-link:active, .lang-switch button:active { transform: scale(0.94); }
 .tab, .side-link, .lang-switch button { transition-property: color, background-color, transform; transition-duration: 0.25s, 0.2s, 0.12s; }
 
 @media (prefers-reduced-motion: reduce) {
-  .pill-ready::before { transition: none; }
-  .tab.active svg, .side-link.active svg { animation: none; }
   .tab:active, .side-link:active, .lang-switch button:active { transform: none; }
 }
 
@@ -1875,6 +1897,8 @@ html[data-theme="light"] .theme-switch .to-light { color: var(--on-accent); }
   background: var(--accent); box-shadow: 0 2px 10px rgb(255 90 0 / 0.35); transition: transform 0.42s cubic-bezier(0.34, 1.36, 0.5, 1);
 }
 html[data-theme="light"] .theme-switch::before { transform: translateX(34px); }
+html .theme-switch.has-pill::before { z-index: 0; left: 0; top: 0; bottom: auto; width: var(--pill-w); transform: translate(var(--pill-x), var(--pill-y)); transition: none; }
+
 .theme-switch svg { transition: transform 0.5s cubic-bezier(0.34, 1.36, 0.5, 1); }
 html:not([data-theme="light"]) .theme-switch .to-light svg { transform: rotate(-90deg) scale(0.88); }
 html[data-theme="light"] .theme-switch .to-dark svg { transform: rotate(-12deg) scale(0.88); }
@@ -1892,3 +1916,10 @@ html[data-theme="light"] .theme-switch .to-dark svg { transform: rotate(-12deg) 
   html:not([data-theme="light"]) .landing-head-right .to-dark,
   html[data-theme="light"] .landing-head-right .to-light { display: none; }
 }
+
+/* Filters (all / highlights / failed…) and replay speed use the same moving highlight */
+.chips.has-pill, .rp-speeds.has-pill { position: relative; isolation: isolate; }
+.chips.has-pill::before { border-radius: 999px; background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.chips.has-pill .chip.on { background: transparent; border-color: transparent; }
+.rp-speeds.has-pill::before { border-radius: 8px; background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.rp-speeds.has-pill button.on { background: transparent; border-color: transparent; }

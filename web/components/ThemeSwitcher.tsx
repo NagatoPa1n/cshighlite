@@ -1,7 +1,8 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { useI18n } from "@/lib/i18n";
+import { useSlidePill } from "@/lib/useSlidePill";
 import { DEFAULT_THEME, TG_THEME_COOKIE, THEME_BG, THEME_COOKIE, themeFrom, type Theme } from "@/lib/theme";
 
 /** The mode lives on <html data-theme>, so every switch on the page (and TelegramMiniApp) follows it. */
@@ -55,8 +56,10 @@ function show(theme: Theme) {
 export default function ThemeSwitcher() {
   const { t } = useI18n();
   const theme = useSyncExternalStore(onThemeChange, currentTheme, () => DEFAULT_THEME);
+  const box = useRef<HTMLDivElement>(null);
+  useSlidePill(box, 'button[aria-pressed="true"]');
   return (
-    <div className="theme-switch" role="group" aria-label={t.common.theme}>
+    <div ref={box} className="theme-switch" role="group" aria-label={t.common.theme}>
       <button type="button" className="to-dark" aria-pressed={theme === "dark"} title={t.common.themeDark}
               aria-label={t.common.themeDark} onClick={() => setTheme("dark")}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true">

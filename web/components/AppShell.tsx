@@ -53,9 +53,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const tabRef = useRef<HTMLElement>(null);
   useSlidePill(sideRef, ".side-link.active", Boolean(me));
   useSlidePill(tabRef, ".tab.active", Boolean(me));
-  // Option bars on every page (format, camera, FPS, voice…): the orange pick slides too.
+  // Option bars and filters on every page (format, camera, FPS, voice, all/highlights…) move the same way.
   const mainRef = useRef<HTMLElement>(null);
-  useSlidePillsIn(mainRef, ".segmented", "button.on", Boolean(me));
+  useSlidePillsIn(mainRef, ".segmented, .chips, .rp-speeds", "button.on", Boolean(me));
   useTelegramMiniAppLink(Boolean(me));
 
   // Close the account sheet when the page changes.
