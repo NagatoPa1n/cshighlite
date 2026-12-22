@@ -10,6 +10,7 @@ import gg.cshighlite.storage.StorageService;
 import gg.cshighlite.user.User;
 import gg.cshighlite.user.UserRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -44,6 +45,7 @@ public class TelegramService {
     private final StorageService storage;
     private final TransactionTemplate tx;
     private final ObjectMapper json;
+    private final JdbcTemplate db;
     private final ExecutorService sender = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "telegram-sender");
         t.setDaemon(true);
@@ -51,7 +53,7 @@ public class TelegramService {
     });
 
     public TelegramService(AppProperties props, TelegramClient bot, UserRepository users, RenderJobRepository jobs,
-                           StorageService storage, PlatformTransactionManager txm, ObjectMapper json) {
+                           StorageService storage, PlatformTransactionManager txm, ObjectMapper json, JdbcTemplate db) {
         this.props = props;
         this.bot = bot;
         this.users = users;
@@ -59,6 +61,7 @@ public class TelegramService {
         this.storage = storage;
         this.tx = new TransactionTemplate(txm);
         this.json = json;
+        this.db = db;
     }
 
     public boolean enabled() {
@@ -106,6 +109,32 @@ public class TelegramService {
             log.info("Telegram bot @{} ready (webhook, Mini App button, commands)", botUsername());
         } catch (RuntimeException e) {
             log.warn("Telegram bot setup failed: {}", e.getMessage());
+        }
+        setPhoto();
+    }
+
+    /**
+     * The bot's animated profile picture (resources/telegram/bot-photo.mp4). Sent once per bot and picture:
+     * the server remembers what it sent, so a restart doesn't upload it again or undo a picture set by hand later.
+     */
+    private void setPhoto() {
+        try {
+            byte[] video;
+            try (var in = getClass().getResourceAsStream("/telegram/bot-photo.mp4")) {
+                if (in == null) return;
+                video = in.readAllBytes();
+            }
+            String botId = props.telegram().botToken().split(":")[0].trim();
+            String wanted = botId + ":" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(video));
+            if (!db.queryForList("SELECT 1 FROM app_settings WHERE name = 'telegram_photo' AND value = ?", wanted).isEmpty()) return;
+            bot.multipart("setMyProfilePhoto",
+                    Map.of("photo", "{\"type\":\"animated\",\"animation\":\"attach://logo\",\"main_frame_timestamp\":0}"),
+                    Map.of("logo", new TelegramClient.FilePart("logo.mp4", "video/mp4", video)));
+            db.update("INSERT INTO app_settings (name, value) VALUES ('telegram_photo', ?) "
+                    + "ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value", wanted);
+            log.info("Telegram bot got its animated picture");
+        } catch (Exception e) {
+            log.warn("Telegram bot picture not set: {}", e.getMessage());
         }
     }
 
