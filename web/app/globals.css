@@ -1853,6 +1853,7 @@ html[data-theme="light"] .hero-vertical,
 html[data-theme="light"] .hero-kill,
 html[data-theme="light"] .rp-map { color: var(--text); }
 
+.signin-hl { color: var(--accent); }
 .signin-lang { display: flex; align-items: center; gap: 10px; }
 html[data-theme="light"] .icon-btn:hover:not(:disabled) { background: var(--fill); }
 /* Team names next to the radar: the pale map colours are too light on grey */
@@ -1860,19 +1861,33 @@ html[data-theme="light"] .rp-team-t { color: #7a5200 !important; }
 html[data-theme="light"] .rp-team-ct { color: #0a4fa3 !important; }
 
 /* Moon / sun switch: which one is lit comes from the page's mode, so it is right before any script runs */
-.theme-switch { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border-strong); border-radius: 999px; }
+.theme-switch { position: relative; isolation: isolate; display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border-strong); border-radius: 999px; }
 .theme-switch button {
   display: grid; place-items: center; width: 32px; min-height: 30px; padding: 0; border: 0; border-radius: 999px;
   background: transparent; color: var(--muted); cursor: pointer; transition: background 0.2s, color 0.2s;
 }
 .theme-switch button:hover { color: var(--fg); }
 html:not([data-theme="light"]) .theme-switch .to-dark,
-html[data-theme="light"] .theme-switch .to-light { background: var(--accent); color: var(--on-accent); }
+html[data-theme="light"] .theme-switch .to-light { color: var(--on-accent); }
+/* The orange circle slides between moon and sun, with the same bounce as EN · RU · UZ; the icons turn */
+.theme-switch::before {
+  content: ""; position: absolute; z-index: -1; left: 3px; top: 3px; bottom: 3px; width: 32px; border-radius: 999px;
+  background: var(--accent); box-shadow: 0 2px 10px rgb(255 90 0 / 0.35); transition: transform 0.42s cubic-bezier(0.34, 1.36, 0.5, 1);
+}
+html[data-theme="light"] .theme-switch::before { transform: translateX(34px); }
+.theme-switch svg { transition: transform 0.5s cubic-bezier(0.34, 1.36, 0.5, 1); }
+html:not([data-theme="light"]) .theme-switch .to-light svg { transform: rotate(-90deg) scale(0.88); }
+html[data-theme="light"] .theme-switch .to-dark svg { transform: rotate(-12deg) scale(0.88); }
+.theme-switch button:active svg { transform: scale(0.8); }
+@keyframes theme-pop { from { transform: rotate(-90deg) scale(0.3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .theme-switch::before, .theme-switch svg { transition: none; animation: none !important; } }
 @media (min-width: 761px) { .landing-head-right .phone-only { display: none; } }
 /* Home page on phones: room for one button only, the one that changes the mode */
 @media (max-width: 760px) {
   .landing-head-right .wide-only { display: none; }
   .landing-head-right .theme-switch { padding: 0; }
+  .landing-head-right .theme-switch::before { display: none; }
+  .landing-head-right .theme-switch svg { animation: theme-pop 0.42s cubic-bezier(0.34, 1.36, 0.5, 1); }
   .landing-head-right .theme-switch button { width: 34px; min-height: 34px; }
   html:not([data-theme="light"]) .landing-head-right .to-dark,
   html[data-theme="light"] .landing-head-right .to-light { display: none; }
