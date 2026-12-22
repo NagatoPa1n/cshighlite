@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { useI18n } from "@/lib/i18n";
-import { DEFAULT_THEME, THEME_BG, THEME_COOKIE, themeFrom, type Theme } from "@/lib/theme";
+import { DEFAULT_THEME, TG_THEME_COOKIE, THEME_BG, THEME_COOKIE, themeFrom, type Theme } from "@/lib/theme";
 
 /** The mode lives on <html data-theme>, so every switch on the page (and TelegramMiniApp) follows it. */
 export function currentTheme(): Theme {
@@ -15,8 +15,25 @@ export function onThemeChange(callback: () => void): () => void {
   return () => observer.disconnect();
 }
 
+/**
+ * A click on the switch. In the Mini App, picking the mode Telegram is in means "follow Telegram" again,
+ * so the saved choice is removed; picking the other one is remembered.
+ */
 function setTheme(theme: Theme) {
-  document.cookie = `${THEME_COOKIE}=${theme}; path=/; max-age=31536000; samesite=lax`;
+  const follow = document.documentElement.dataset.tgTheme === theme;
+  document.cookie = `${THEME_COOKIE}=${follow ? "" : theme}; path=/; max-age=${follow ? 0 : 31536000}; samesite=lax`;
+  show(theme);
+}
+
+/** Telegram told us its mode (on opening, or because the person just changed it). */
+export function followTelegramTheme(theme: Theme) {
+  document.documentElement.dataset.tgTheme = theme;
+  document.cookie = `${TG_THEME_COOKIE}=${theme}; path=/; samesite=lax`;
+  const picked = document.cookie.split("; ").some((c) => c.startsWith(`${THEME_COOKIE}=`));
+  if (!picked && currentTheme() !== theme) show(theme);
+}
+
+function show(theme: Theme) {
   document.documentElement.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_BG[theme]);
 }

@@ -7,7 +7,7 @@ import en from "@/lib/i18n/en";
 import { isLocale, LOCALE_COOKIE, localeFromAcceptLanguage, type Locale } from "@/lib/i18n/locales";
 import ru from "@/lib/i18n/ru";
 import uz from "@/lib/i18n/uz";
-import { THEME_BG, THEME_COOKIE, themeFrom, type Theme } from "@/lib/theme";
+import { TG_THEME_COOKIE, TG_THEME_SCRIPT, THEME_BG, THEME_COOKIE, themeFrom, type Theme } from "@/lib/theme";
 import "./globals.css";
 
 const META = { en: en.meta, ru: ru.meta, uz: uz.meta };
@@ -19,9 +19,10 @@ async function currentLocale(): Promise<Locale> {
   return localeFromAcceptLanguage((await headers()).get("accept-language"));
 }
 
-/** Dark unless the visitor picked light with the switcher (cookie). */
+/** The mode picked with the switcher (cookie); in the Mini App else Telegram's mode; else dark. */
 async function currentTheme(): Promise<Theme> {
-  return themeFrom((await cookies()).get(THEME_COOKIE)?.value);
+  const jar = await cookies();
+  return themeFrom(jar.get(THEME_COOKIE)?.value || jar.get(TG_THEME_COOKIE)?.value);
 }
 
 export async function generateViewport(): Promise<Viewport> {
@@ -60,8 +61,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const os = await currentOs();
   const theme = await currentTheme();
   return (
-    <html lang={locale} data-os={os} data-theme={theme}>
+    <html lang={locale} data-os={os} data-theme={theme} suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: TG_THEME_SCRIPT }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ORG_LD }} />
         <I18nProvider initial={locale}>{children}</I18nProvider>
         <VisitTracker />

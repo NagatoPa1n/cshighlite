@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { THEME_BG } from "@/lib/theme";
-import { currentTheme, onThemeChange } from "./ThemeSwitcher";
+import { THEME_BG, themeFrom } from "@/lib/theme";
+import { currentTheme, followTelegramTheme, onThemeChange } from "./ThemeSwitcher";
 
 /**
  * When the site is opened as the @CSHighliteBot Mini App, Telegram puts #tgWebAppData=... in the address.
@@ -12,7 +12,7 @@ import { currentTheme, onThemeChange } from "./ThemeSwitcher";
 export const TG_INIT_KEY = "cshl_tg_init";
 export const TG_INIT_EVENT = "cshl-tg-init";
 
-type TelegramWebApp = { initData: string; ready: () => void; expand: () => void; setHeaderColor?: (c: string) => void; setBackgroundColor?: (c: string) => void };
+type TelegramWebApp = { initData: string; colorScheme?: string; onEvent?: (e: string, f: () => void) => void; offEvent?: (e: string, f: () => void) => void; ready: () => void; expand: () => void; setHeaderColor?: (c: string) => void; setBackgroundColor?: (c: string) => void };
 declare global {
   interface Window { Telegram?: { WebApp?: TelegramWebApp } }
 }
@@ -41,12 +41,23 @@ export default function TelegramMiniApp() {
       app?.setHeaderColor?.(THEME_BG[currentTheme()]);
       app?.setBackgroundColor?.(THEME_BG[currentTheme()]);
     };
-    const stopWatching = onThemeChange(paint);
+    const unwatch = onThemeChange(paint);
+    // The page follows Telegram's dark / light mode, also when it is changed while the Mini App is open.
+    const follow = () => {
+      const scheme = window.Telegram?.WebApp?.colorScheme;
+      if (scheme) followTelegramTheme(themeFrom(scheme));
+    };
+    const stopWatching = () => {
+      unwatch();
+      window.Telegram?.WebApp?.offEvent?.("themeChanged", follow);
+    };
     const start = () => {
       const app = window.Telegram?.WebApp;
       if (!app) return;
       app.ready();
       app.expand();
+      follow();
+      app.onEvent?.("themeChanged", follow);
       paint();
       if (app.initData) {
         try {
