@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import ClipActions from "@/components/ClipActions";
+import ProgressBar from "@/components/ProgressBar";
 import DeleteClipButton from "@/components/DeleteClipButton";
 import StatusBadge from "@/components/StatusBadge";
 import { api } from "@/lib/api";
@@ -107,7 +108,7 @@ export default function RenderPage() {
           ) : (
             <div className="rendering">
               <span className="rendering-title">{render.kind === "FRAGMOVIE" ? t.render.renderingReel : t.render.renderingClip}</span>
-              <div className="progress"><div style={{ width: `${render.progress}%` }} /></div>
+              <ProgressBar value={render.progress} label={t.render.progress} />
               <span className="muted">
                 {stepIndex >= 0 ? t.render.steps[STEPS[stepIndex]] : status.label} · {render.progress}%
               </span>

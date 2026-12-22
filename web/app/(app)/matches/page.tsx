@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMe } from "@/components/AppShell";
+import ProgressBar from "@/components/ProgressBar";
 import StatusBadge from "@/components/StatusBadge";
 import { api, uploadDemo } from "@/lib/api";
 import { friendlyMatchError, MATCH_IN_PROGRESS, matchStatus, mapColor, mapLabel, timeAgo } from "@/lib/format";
@@ -159,8 +160,8 @@ export default function MatchesPage() {
       {notice && <div className="alert alert-info">{notice}</div>}
       {upload && (
         <div className="upload">
-          <span>{t.matches.uploading(upload.name)}</span>
-          <div className="progress"><div style={{ width: `${upload.percent}%` }} /></div>
+          <span className="upload-name">{t.matches.uploading(upload.name)}</span>
+          <ProgressBar value={upload.percent} label={t.matches.uploading(upload.name)} />
           <span className="muted">{upload.percent}%</span>
         </div>
       )}

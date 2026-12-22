@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import ClipActions from "@/components/ClipActions";
+import ProgressBar from "@/components/ProgressBar";
 import DeleteClipButton from "@/components/DeleteClipButton";
 import StatusBadge from "@/components/StatusBadge";
 import { api } from "@/lib/api";
@@ -86,11 +87,7 @@ export default function ClipsPage() {
                     <b>{r.title || t.common.untitled}</b>
                     <span className="rendering-pct">{r.progress}%</span>
                   </span>
-                  <span className="bullet-bar" role="progressbar" aria-label={t.clips.progressLabel}
-                        aria-valuenow={r.progress} aria-valuemin={0} aria-valuemax={100}>
-                    <span className="bullet-casing" aria-hidden="true" />
-                    <span className="bullet-track"><span style={{ width: `${r.progress}%` }} /></span>
-                  </span>
+                  <ProgressBar value={r.progress} label={t.clips.progressLabel} />
                   <span className="rendering-status">
                     {renderStatus(r.status, t).label} · {timeAgo(r.createdAt, t)}
                   </span>
