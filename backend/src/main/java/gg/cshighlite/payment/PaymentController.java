@@ -27,11 +27,11 @@ public class PaymentController {
     private final PaymentOrderRepository orders;
     private final AppProperties props;
 
-    public record PaymentConfig(boolean payme, boolean click, String clickPayUrl, long proMonthSom, int proDays) {}
+    public record PaymentConfig(boolean payme, boolean click, boolean clickAuto, String clickPayUrl, long proMonthSom, int proDays) {}
 
     public record CheckoutRequest(String provider, Integer months, String lang) {}
 
-    /** url: the Payme page to open; null for Click (the website shows the QR page for orderId). */
+    /** url: the Payme or Click page to open; null for Click by QR (the website shows the QR page for orderId). */
     public record CheckoutResponse(Long orderId, String url, String provider, String code) {}
 
     public record OrderDto(Long id, String status, String provider, String code, int months, long amountSom,
@@ -49,13 +49,13 @@ public class PaymentController {
     public PaymentConfig config() {
         var p = props.payments();
         var click = p.click();
-        boolean clickOn = click != null && click.enabled();
-        return new PaymentConfig(p.payme().enabled(), clickOn,
+        boolean clickOn = click != null && click.on();
+        return new PaymentConfig(p.payme().enabled(), clickOn, clickOn && click.auto(),
                 clickOn && click.payUrl() != null && !click.payUrl().isBlank() ? click.payUrl() : null,
                 p.proMonthTiyin() / 100, p.proDays());
     }
 
-    /** Creates an order. Payme: returns the Payme page to open. Click: the website shows the QR page. */
+    /** Creates an order and returns the Payme or Click page to open (none for Click by QR: the website shows the code). */
     @PostMapping("/checkout")
     public CheckoutResponse checkout(@AuthenticationPrincipal OAuth2User principal, @RequestBody CheckoutRequest req) {
         User user = userService.current(principal);
@@ -65,7 +65,7 @@ public class PaymentController {
         }
         var payme = props.payments().payme();
         var click = props.payments().click();
-        if (provider.equals("payme") && !payme.enabled() || provider.equals("click") && (click == null || !click.enabled())) {
+        if (provider.equals("payme") && !payme.enabled() || provider.equals("click") && (click == null || !click.on())) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Payments are not switched on yet");
         }
         if (user.getPlan() == User.Plan.PRO && user.getProUntil() == null) {
@@ -84,7 +84,9 @@ public class PaymentController {
         orders.save(order);
 
         if (provider.equals("click")) {
-            return new CheckoutResponse(order.getId(), null, "CLICK", order.getCode());
+            String page = click.auto()
+                    ? ClickService.payUrl(click, order, props.frontendUrl() + "/pro/return?order=" + order.getId()) : null;
+            return new CheckoutResponse(order.getId(), page, "CLICK", order.getCode());
         }
         String lang = Set.of("ru", "uz", "en").contains(req.lang()) ? req.lang() : "uz";
         String back = props.frontendUrl() + "/pro/return?order=" + order.getId();
@@ -106,6 +108,9 @@ public class PaymentController {
         PaymentOrder order = own(user, id);
         if (!"CLICK".equals(order.getProvider())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only Click payments are confirmed by hand");
+        }
+        if (props.payments().click().auto()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Click confirms this payment by itself");
         }
         if (order.getStatus() == PaymentOrder.Status.NEW) {
             order.setStatus(PaymentOrder.Status.WAITING);

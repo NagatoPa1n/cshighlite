@@ -121,5 +121,10 @@ app:
       # Click Business (self-employed): QR in web/public/click-qr.png, payments confirmed by hand
       enabled: ${CLICK_ENABLED:false}
       pay-url: ${CLICK_PAY_URL:}
+      # Click merchant cabinet: with these set, payments are automatic (no QR, no confirming by hand)
+      service-id: ${CLICK_SERVICE_ID:}
+      merchant-id: ${CLICK_MERCHANT_ID:}
+      secret-key: ${CLICK_SECRET_KEY:}
+      merchant-user-id: ${CLICK_MERCHANT_USER_ID:}
     # FACEIT nicknames that can open /admin/payments and confirm Click payments
     admin-nicknames: ${ADMIN_NICKNAMES:NagatoPAIN}

@@ -9,7 +9,7 @@ import { longDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { PaymentOrder } from "@/lib/types";
 
-/** Payme sends the user back here. We ask the server until the payment shows up (about 2 minutes at most). */
+/** Payme or Click sends the user back here. We ask the server until the payment shows up (about 2 minutes at most). */
 export default function ProReturnPage() {
   return (
     <Suspense fallback={<div className="spinner" />}>
@@ -72,7 +72,7 @@ function ProReturn() {
         {status === "slow" && (
           <>
             <div className="spinner" />
-            <h1>{t.pro.slow}</h1>
+            <h1>{order?.provider === "CLICK" ? t.pro.slow.replace("Payme", "Click") : t.pro.slow}</h1>
             <p className="muted">{t.pro.slowNote}</p>
           </>
         )}

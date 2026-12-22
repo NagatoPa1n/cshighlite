@@ -213,6 +213,8 @@ const uz: Dict = {
     or: "yoki",
     clickTitle: "Click orqali to'lov",
     clickSub: "Click ilovasida QR-kodni skanerlang. Click to'lovlarini qo'lda tekshiramiz.",
+    payNoteClick: "To'lov Click'ning xavfsiz sahifasida amalga oshiriladi. To'lov o'tishi bilan Pro yoqiladi.",
+    payNoteBoth: "To'lov Click yoki Payme'ning xavfsiz sahifasida amalga oshiriladi. To'lov o'tishi bilan Pro yoqiladi.",
     amount: "Summa",
     orderCode: "Buyurtma kodi",
     clickStep1: "Click ilovasini oching va shu QR-kodni skanerlang.",

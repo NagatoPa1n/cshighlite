@@ -60,10 +60,28 @@ public record AppProperties(
     }
 
     /**
-     * Click Business for the self-employed: a QR code in the Click app, checked by hand.
-     * payUrl: optional link that opens the same payment in Click (from Click Business).
+     * Click. With serviceId, merchantId and secretKey set (Click merchant cabinet), people pay on Click's page and
+     * Pro turns on by itself (ClickService). merchantUserId is optional.
+     * Without them, enabled = true shows a QR code (Click Business for the self-employed) and payments are
+     * checked by hand; payUrl: optional link that opens the same payment in Click.
      */
-    public record Click(boolean enabled, String payUrl) {}
+    public record Click(boolean enabled, String payUrl, String serviceId, String merchantId, String secretKey,
+                        String merchantUserId) {
+
+        /** Automatic payments: all keys are there. */
+        public boolean auto() {
+            return set(serviceId) && set(merchantId) && set(secretKey);
+        }
+
+        /** Click can be used, automatic or by hand. */
+        public boolean on() {
+            return enabled || auto();
+        }
+
+        private static boolean set(String s) {
+            return s != null && !s.isBlank();
+        }
+    }
 
     /**
      * Payme Business cashbox. key: the cashbox key (test key while test=true).

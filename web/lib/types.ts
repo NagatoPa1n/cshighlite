@@ -21,8 +21,9 @@ export interface Me {
 
 export interface PaymentConfig {
   payme: boolean;
-  /** Click Business (self-employed): QR payment, confirmed by hand. */
   click: boolean;
+  /** true: people pay on Click's page and Pro turns on by itself. false: QR payment, confirmed by hand. */
+  clickAuto: boolean;
   clickPayUrl: string | null;
   proMonthSom: number;
   proDays: number;

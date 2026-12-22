@@ -214,6 +214,8 @@ const en = {
     or: "or",
     clickTitle: "Pay with Click",
     clickSub: "Scan the QR code in the Click app. We check Click payments by hand.",
+    payNoteClick: "You pay on Click's secure page. Pro turns on as soon as the payment goes through.",
+    payNoteBoth: "You pay on Click's or Payme's secure page. Pro turns on as soon as the payment goes through.",
     amount: "Amount",
     orderCode: "Order code",
     clickStep1: "Open the Click app and scan this QR code.",

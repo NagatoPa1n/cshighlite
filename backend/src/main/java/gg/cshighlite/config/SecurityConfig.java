@@ -49,6 +49,8 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/api/csrf", "/error").permitAll()
                 // Payme's server calls this; it signs in with its own Basic key (checked in PaymeController).
                 .requestMatchers(PAYME_CALLBACK).permitAll()
+                // Click's servers call these two; every call is signed (checked in ClickService).
+                .requestMatchers(gg.cshighlite.payment.ClickController.CALLBACKS).permitAll()
                 // Price and "is Payme on" for the landing page, also before sign-in.
                 .requestMatchers("/api/payments/config").permitAll()
                 // Website visit counting (StatsController), also before sign-in.
@@ -75,7 +77,7 @@ public class SecurityConfig {
                 .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler()))
             // The frontend reads the XSRF-TOKEN cookie and sends it back as the X-XSRF-TOKEN header.
             .csrf(csrf -> csrf
-                .ignoringRequestMatchers(PAYME_CALLBACK, gg.cshighlite.stats.StatsController.VISIT,
+                .ignoringRequestMatchers(PAYME_CALLBACK, gg.cshighlite.payment.ClickController.CALLBACKS, gg.cshighlite.stats.StatsController.VISIT,
                         gg.cshighlite.telegram.TelegramController.WEBHOOK)
                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()));

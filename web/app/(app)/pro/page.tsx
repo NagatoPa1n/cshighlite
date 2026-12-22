@@ -33,7 +33,7 @@ export default function ProPage() {
     setError(null);
     try {
       const res = await api.checkout(1, locale, provider);
-      if (provider === "click" || !res.url) router.push(`/pro/click?order=${res.orderId}`);
+      if (!res.url) router.push(`/pro/click?order=${res.orderId}`);
       else window.location.href = res.url;
     } catch (e) {
       setError((e as Error).message);
@@ -111,7 +111,7 @@ export default function ProPage() {
           <span className="pro-method">Uzcard</span>
           <span className="pro-method">Humo</span>
         </div>
-        <p className="muted small">{config?.click && !config.payme ? t.pro.clickSub : t.pro.payNote}</p>
+        <p className="muted small">{!config?.click ? t.pro.payNote : !config.clickAuto ? (config.payme ? t.pro.payNote : t.pro.clickSub) : config.payme ? t.pro.payNoteBoth : t.pro.payNoteClick}</p>
         <p className="muted small">{t.pro.noAutoRenew}</p>
       </section>
     </div>
