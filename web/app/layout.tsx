@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
 import TelegramMiniApp from "@/components/TelegramMiniApp";
 import VisitTracker from "@/components/VisitTracker";
@@ -7,6 +7,7 @@ import en from "@/lib/i18n/en";
 import { isLocale, LOCALE_COOKIE, localeFromAcceptLanguage, type Locale } from "@/lib/i18n/locales";
 import ru from "@/lib/i18n/ru";
 import uz from "@/lib/i18n/uz";
+import { THEME_BG, THEME_COOKIE, themeFrom, type Theme } from "@/lib/theme";
 import "./globals.css";
 
 const META = { en: en.meta, ru: ru.meta, uz: uz.meta };
@@ -16,6 +17,15 @@ async function currentLocale(): Promise<Locale> {
   const chosen = (await cookies()).get(LOCALE_COOKIE)?.value;
   if (isLocale(chosen)) return chosen;
   return localeFromAcceptLanguage((await headers()).get("accept-language"));
+}
+
+/** Dark unless the visitor picked light with the switcher (cookie). */
+async function currentTheme(): Promise<Theme> {
+  return themeFrom((await cookies()).get(THEME_COOKIE)?.value);
+}
+
+export async function generateViewport(): Promise<Viewport> {
+  return { width: "device-width", initialScale: 1, themeColor: THEME_BG[await currentTheme()] };
 }
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -48,8 +58,9 @@ const ORG_LD = JSON.stringify({
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await currentLocale();
   const os = await currentOs();
+  const theme = await currentTheme();
   return (
-    <html lang={locale} data-os={os}>
+    <html lang={locale} data-os={os} data-theme={theme}>
       <body>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ORG_LD }} />
         <I18nProvider initial={locale}>{children}</I18nProvider>

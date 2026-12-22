@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
+import ThemeSwitcher from "@/components/ThemeSwitcher";
 import { LogoMark } from "@/components/Logo";
 import { signInUrl } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -14,7 +15,7 @@ function SignInCard() {
 
   return (
     <div className="signin-card">
-      <div className="signin-lang"><LanguageSwitcher /></div>
+      <div className="signin-lang"><ThemeSwitcher /><LanguageSwitcher /></div>
       <div className="signin-top">
         <Link href="/" aria-label={t.common.home}><LogoMark size={52} /></Link>
         <h1>{t.signin.title}</h1>
@@ -30,7 +31,7 @@ function SignInCard() {
       <ul className="signin-list">
         {t.signin.list.map((item) => (
           <li key={item}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#32d583" strokeWidth="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" strokeWidth="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
             {item}
           </li>
         ))}

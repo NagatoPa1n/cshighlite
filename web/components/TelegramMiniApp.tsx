@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
+import { THEME_BG } from "@/lib/theme";
+import { currentTheme, onThemeChange } from "./ThemeSwitcher";
 
 /**
  * When the site is opened as the @CSHighliteBot Mini App, Telegram puts #tgWebAppData=... in the address.
@@ -34,13 +36,18 @@ export default function TelegramMiniApp() {
     }
     if (!inTelegram) return;
     document.documentElement.dataset.tg = "1";
+    const paint = () => {
+      const app = window.Telegram?.WebApp;
+      app?.setHeaderColor?.(THEME_BG[currentTheme()]);
+      app?.setBackgroundColor?.(THEME_BG[currentTheme()]);
+    };
+    const stopWatching = onThemeChange(paint);
     const start = () => {
       const app = window.Telegram?.WebApp;
       if (!app) return;
       app.ready();
       app.expand();
-      app.setHeaderColor?.("#141414");
-      app.setBackgroundColor?.("#141414");
+      paint();
       if (app.initData) {
         try {
           sessionStorage.setItem(TG_INIT_KEY, app.initData);
@@ -50,12 +57,16 @@ export default function TelegramMiniApp() {
         }
       }
     };
-    if (window.Telegram?.WebApp) return start();
+    if (window.Telegram?.WebApp) {
+      start();
+      return stopWatching;
+    }
     const script = document.createElement("script");
     script.src = "https://telegram.org/js/telegram-web-app.js";
     script.async = true;
     script.onload = start;
     document.head.appendChild(script);
+    return stopWatching;
   }, []);
   return null;
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
+import ThemeSwitcher from "@/components/ThemeSwitcher";
 import Logo from "@/components/Logo";
 import { api, signInUrl } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -61,11 +62,14 @@ export default function Home() {
               <a href="#pricing">{t.landing.pricing}</a>
             </nav>
             <div className="landing-head-right">
+              <ThemeSwitcher />
               <LanguageSwitcher />
               {signedIn ? (
                 <Link href="/matches" className="btn btn-sm">{t.common.myMatches}</Link>
               ) : (
-                <a href={signInUrl} className="btn btn-ghost btn-sm">{t.common.signInFaceit}</a>
+                <a href={signInUrl} className="btn btn-ghost btn-sm" aria-label={t.common.signInFaceit}>
+                  <span className="wide-only">{t.common.signInFaceit}</span><span className="phone-only">{t.common.signInShort}</span>
+                </a>
               )}
             </div>
           </header>
@@ -121,7 +125,7 @@ export default function Home() {
                 <div className="hero-card-body">
                   <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                     <div>
-                      <div style={{ color: "#fff", fontWeight: 600 }}>{t.landing.exampleTitle}</div>
+                      <div style={{ color: "var(--fg)", fontWeight: 600 }}>{t.landing.exampleTitle}</div>
                       <div className="muted small">{t.landing.exampleDetail}</div>
                     </div>
                   </div>

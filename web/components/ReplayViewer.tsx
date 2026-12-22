@@ -462,7 +462,7 @@ function TeamPanel({ title, color, side, round, state, replay, me }: {
   const rows = round.players.map((rp, i) => ({ rp, s: state[i] })).filter(({ rp }) => rp.team === side);
   return (
     <section className="rp-team" aria-label={side === "T" ? tx.rv.t : tx.rv.ct}>
-      <h2 style={{ color }}>{title === "T" ? tx.rv.t : tx.rv.ct}</h2>
+      <h2 className={side === "T" ? "rp-team-t" : "rp-team-ct"} style={{ color }}>{title === "T" ? tx.rv.t : tx.rv.ct}</h2>
       {rows.map(({ rp, s }) => {
         const you = rp.p === me;
         const hp = s?.hp ?? 0;
