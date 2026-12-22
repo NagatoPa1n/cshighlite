@@ -17,7 +17,7 @@ async function draw(missing) {
     file.append(make("small", "", t.last), make("span", "", lastDemo.name));
     if (lastDemo.size > 0) file.append(make("small", "", `${Math.round(lastDemo.size / 1048576)} MB`));
     const go = make("button", "go", t.send);
-    go.onclick = async () => { if (!(await chrome.runtime.sendMessage({ type: "send", id: lastDemo.id })).ok) draw(true); };
+    go.onclick = async () => { if (!(await chrome.runtime.sendMessage({ type: "byHand", id: lastDemo.id })).ok) draw(true); };
     main.push(file, go);
     if (missing) main.push(make("p", "", t.gone));
   } else main.push(make("p", "", t.none));

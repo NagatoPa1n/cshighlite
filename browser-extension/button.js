@@ -1,81 +1,80 @@
-// A small button on FACEIT match pages. It reads only the page address, and changes nothing else on the page.
+// Adds one button to FACEIT match pages, under FACEIT's own demo button. Pressing it presses that button for the player.
 (() => {
-  const ROOM = /\/(cs2|csgo)\/room\/[\w-]+/;
-  const LOGO = '<svg viewBox="0 0 28 28" width="20" height="20" aria-hidden="true"><path d="M14 2l11 6.5v11L14 26 3 19.5v-11z" fill="#0D0D0D"/><path d="M11 8.8l8.2 5.2-8.2 5.2z" fill="#FF5A00"/></svg>';
-  let host = null, t = CSHL_TEXTS.en, open = false;
+  const ROOM = /\/(?:cs2|csgo)\/room\/([\w-]+)/;
+  const LOGO = '<svg viewBox="0 0 28 28" width="20" height="20" aria-hidden="true"><path d="M14 2l11 6.5v11L14 26 3 19.5v-11z" fill="#FF5A00"/><path d="M11 8.8l8.2 5.2-8.2 5.2z" fill="#0D0D0D"/></svg>';
+  let host = null;
+  let note = ""; // short message instead of the state, e.g. "another demo is uploading"
 
-  function draw(waiting) {
-    const root = host.shadowRoot;
-    root.querySelector(".box").innerHTML = "";
-    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-    const box = root.querySelector(".box");
-    if (open) {
-      const panel = el("div", "panel");
-      panel.append(el("b", "", t.title));
-      const list = el("ol");
-      for (const s of [t.s1, t.s2, t.s3]) list.append(el("li", "", s));
-      panel.append(list);
-      if (waiting) {
-        const row = el("div", "row");
-        row.append(el("span", "dot"), el("span", "", t.waiting));
-        const stop = el("button", "stop", t.cancel);
-        stop.onclick = () => { open = false; chrome.runtime.sendMessage({ type: "cancel" }); };
-        row.append(stop);
-        panel.append(row);
-      }
-      box.append(panel);
-    }
-    const main = el("button", "main");
-    main.innerHTML = LOGO;
-    main.append(el("span", "", t.button));
-    main.setAttribute("aria-expanded", String(open));
-    main.onclick = () => {
-      open = !open;
-      if (open) chrome.runtime.sendMessage({ type: "wait" });
-      refresh();
-    };
-    box.append(main);
+  const match = () => ROOM.exec(location.pathname)?.[1] ?? null;
+
+  /** FACEIT's button by its words, so changes in its code don't matter. Other extensions' buttons name another site. */
+  function demoButton() {
+    const all = [...document.querySelectorAll("button, a")].filter((b) => {
+      const words = b.textContent.trim();
+      return words.length < 40 && /\bdemo\b|демо/i.test(words) && !/upload|leetify|загруз/i.test(words) && b.offsetWidth > 0;
+    });
+    return all.find((b) => /watch|download|смотр|скач/i.test(b.textContent)) ?? all[0] ?? null;
   }
 
-  async function refresh() {
+  async function draw() {
     if (!host) return;
-    const { waitingUntil = 0, lang } = await chrome.storage.local.get(["waitingUntil", "lang"]);
+    const { job, lang } = await chrome.storage.local.get(["job", "lang"]);
     if (!host) return;
-    t = CSHL_TEXTS[cshlLang(lang)];
-    draw(Date.now() < waitingUntil);
+    const t = CSHL_TEXTS[cshlLang(lang)];
+    const mine = job && job.match === match() ? job : null;
+    let phase = mine?.phase ?? "idle";
+    if (["start", "get", "put"].includes(phase) && Date.now() - mine.at > 180000) phase = "failed";
+    const button = host.shadowRoot.querySelector("button");
+    const words = { idle: t.upload, start: t.start, press: t.press, signin: t.signin, get: `${t.get} ${mine?.percent}%`, put: `${t.put} ${mine?.percent}%`, done: t.done, failed: t.failed, manual: t.manual }[phase];
+    button.querySelector("span").textContent = note || words;
+    button.style.setProperty("--p", phase === "get" ? `${mine.percent / 2}%` : phase === "put" ? `${50 + mine.percent / 2}%` : phase === "done" ? "100%" : "0%");
+    button.disabled = ["start", "get", "put"].includes(phase);
+    button.onclick = () => (phase === "done" ? window.open(`https://cshighlite.uz/matches/${mine.matchId}`, "_blank", "noopener") : press());
+  }
+
+  async function press() {
+    note = "";
+    const res = await chrome.runtime.sendMessage({ type: "begin", match: match() });
+    if (res?.busy) {
+      note = CSHL_TEXTS[cshlLang((await chrome.storage.local.get("lang")).lang)].busy;
+      draw();
+      setTimeout(() => { note = ""; draw(); }, 4000);
+    } else if (res?.ok) demoButton()?.click(); // not found: the button asks the player to press it
+  }
+
+  function build() {
+    host = document.createElement("div");
+    host.id = "cshighlite-helper";
+    host.attachShadow({ mode: "open" }).innerHTML = `<style>
+      :host { display: block; width: 100%; margin: 8px 0; }
+      :host(.float) { position: fixed; right: 20px; bottom: 20px; width: auto; margin: 0; z-index: 2147483000; }
+      button { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 9px; box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 18px;
+        border: 1.5px solid #FF5A00; border-radius: 10px; background: #141416; color: #f2f2f3; font: 700 14px/1.2 system-ui, sans-serif; cursor: pointer; }
+      button::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); background: rgb(255 90 0 / .32); transition: width .3s; }
+      svg, span { position: relative; } span { font-variant-numeric: tabular-nums; }
+      button:hover:not(:disabled) { background: #26180f; } button:disabled { cursor: default; } button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+      :host(.float) button { box-shadow: 0 6px 20px rgb(0 0 0 / .45); }
+    </style><button type="button">${LOGO}<span aria-live="polite"></span></button>`;
   }
 
   function place() {
-    const here = ROOM.test(location.pathname);
-    if (here && !host) {
-      host = document.createElement("div");
-      host.id = "cshighlite-helper";
-      host.attachShadow({ mode: "open" }).innerHTML = `<style>
-        .box { position: fixed; right: 20px; bottom: 20px; z-index: 2147483000; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; font: 14px/1.45 system-ui, sans-serif; color: #f2f2f3; }
-        button { font: inherit; cursor: pointer; border: 0; }
-        .main { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 13px; border-radius: 22px; background: #FF5A00; color: #0D0D0D; font-weight: 700; box-shadow: 0 6px 20px rgb(0 0 0 / .45); }
-        .main:hover { background: #ff7a30; }
-        button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-        .panel { width: 290px; box-sizing: border-box; padding: 16px; border-radius: 14px; background: #141416; border: 1px solid #2a2a30; box-shadow: 0 10px 30px rgb(0 0 0 / .5); }
-        .panel b { font-size: 15px; } ol { margin: 10px 0 0; padding-left: 20px; } li { margin: 6px 0; } li::marker { color: #FF5A00; font-weight: 700; }
-        .row { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: #a6a6ae; } .stop { margin-left: auto; background: none; color: #f2f2f3; text-decoration: underline; }
-        .dot { width: 8px; height: 8px; border-radius: 50%; background: #FF5A00; animation: p 1.2s infinite alternate; } @keyframes p { to { opacity: .25; } }
-        @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
-      </style><div class="box"></div>`;
+    if (!match()) { host?.remove(); host = null; return; }
+    const isNew = !host;
+    if (isNew) build();
+    const own = demoButton();
+    if (own) {
+      if (own.nextElementSibling !== host) own.after(host);
+      host.classList.remove("float");
+    } else if (!host.isConnected || !host.classList.contains("float")) {
       document.documentElement.append(host);
-      refresh();
-    } else if (!here && host) {
-      host.remove();
-      host = null;
-      open = false;
+      host.classList.add("float");
     }
+    if (isNew || room !== match()) { room = match(); draw(); }
   }
+  let room = null;
 
-  chrome.storage.onChanged.addListener((c) => {
-    if (c.waitingUntil && !c.waitingUntil.newValue) open = false; // the demo arrived
-    refresh();
-  });
+  chrome.storage.onChanged.addListener((c) => { if (c.job || c.lang) draw(); });
   place();
-  // FACEIT changes pages without reloading, so look at the address now and then.
+  // FACEIT changes pages without reloading, so look again now and then.
   const timer = setInterval(() => (chrome.runtime?.id ? place() : (clearInterval(timer), host?.remove())), 1000);
 })();
