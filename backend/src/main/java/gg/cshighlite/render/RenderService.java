@@ -151,6 +151,7 @@ public class RenderService {
             job.setProgress(100);
             job.setVideoKey(videoKey(job.getId()));
             job.setThumbnailKey(thumbnailKey(job.getId()));
+            job.setKillTimeList(event.kills());
             // The finished video to the player's Telegram chat, once saved (runs in the background).
             UUID done = job.getId();
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

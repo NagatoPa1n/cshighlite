@@ -406,6 +406,18 @@ const ru: Dict = {
     endNote: "В конце — твой уровень FACEIT и финальная заставка CSHighlite.",
   },
 
+  player: {
+    label: "Видеоплеер",
+    play: "Смотреть",
+    pause: "Пауза",
+    seek: "Место в видео",
+    speed: "Скорость",
+    mute: "Выключить звук",
+    unmute: "Включить звук",
+    volume: "Громкость",
+    full: "На весь экран",
+    exitFull: "Выйти из полного экрана",
+  },
   render: {
     availableUntil: "Доступно до",
     cantOpen: "Не удалось открыть видео",

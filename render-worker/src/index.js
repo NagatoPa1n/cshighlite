@@ -41,15 +41,15 @@ async function consume() {
       channel.ack(msg);
       return;
     }
-    const report = (status, progress, error = null) => {
-      channel.sendToQueue(QUEUES.events, Buffer.from(JSON.stringify({ jobId: job.jobId, status, progress, error })), {
+    const report = (status, progress, error = null, extra = {}) => {
+      channel.sendToQueue(QUEUES.events, Buffer.from(JSON.stringify({ jobId: job.jobId, status, progress, error, ...extra })), {
         contentType: "application/json",
         persistent: true,
       });
     };
     try {
-      await render(job, report);
-      report("DONE", 100);
+      const kills = await render(job, report);
+      report("DONE", 100, null, { kills });
       log(`job ${job.jobId} done`);
     } catch (e) {
       log(`job ${job.jobId} failed: ${e.message}`);

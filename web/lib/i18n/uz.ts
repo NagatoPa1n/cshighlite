@@ -404,6 +404,18 @@ const uz: Dict = {
     endNote: "FACEIT darajangiz va CSHighlite yakuniy ekrani bilan tugaydi.",
   },
 
+  player: {
+    label: "Video pleyer",
+    play: "Koʻrish",
+    pause: "Pauza",
+    seek: "Videodagi joy",
+    speed: "Tezlik",
+    mute: "Ovozni oʻchirish",
+    unmute: "Ovozni yoqish",
+    volume: "Ovoz balandligi",
+    full: "Toʻliq ekran",
+    exitFull: "Toʻliq ekrandan chiqish",
+  },
   render: {
     availableUntil: "Mavjud muddati",
     cantOpen: "Bu videoni ochib boʻlmadi",

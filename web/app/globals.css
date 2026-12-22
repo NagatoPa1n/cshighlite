@@ -1275,8 +1275,58 @@ select.chip { padding: 0 32px 0 14px; min-height: 36px; }
 @media (max-width: 760px) {
   .clip-head h1 { font-size: 2.2rem; }
   .clip-layout { gap: 18px; }
-  .player video { border-radius: 0; margin: 0 -16px; width: calc(100% + 32px); max-width: none; }
+  .player { margin: 0 -16px; }
+  .player .vp, .player video { border-radius: 0; }
+  /* A 9:16 video fills the phone instead of sitting small between black bars */
+  .player .vp.tall video { aspect-ratio: auto; height: 72vh; }
 }
+
+/* Video player: one floating glass bar. Always dark-on-video, so it looks the same in light mode. */
+.vp { position: relative; border-radius: 16px; overflow: hidden; background: #000; color: #fff; container-type: inline-size; }
+.vp:focus { outline: none; }
+.player .vp video { border: 0; cursor: pointer; object-fit: contain; }
+.vp button {
+  display: inline-grid; place-items: center; flex: none; min-width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: #fff; font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: background 0.15s;
+}
+.vp button:hover { background: rgba(255, 255, 255, 0.16); }
+.vp svg { width: 22px; height: 22px; }
+.vp svg:not([fill]) { fill: currentColor; }
+.vp-bar, .vp button.vp-big {
+  border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 28px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.07)), rgba(16, 16, 18, 0.5);
+  -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
+}
+.vp-bar {
+  position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3; display: flex; align-items: center; gap: 2px;
+  padding: 5px 8px; border-radius: 999px; transition: opacity 0.25s;
+}
+.vp.playing.idle { cursor: none; }
+.vp.playing.idle .vp-bar { opacity: 0; pointer-events: none; }
+.vp button.vp-big { position: absolute; inset: 0; z-index: 2; margin: auto; width: 76px; height: 76px; }
+.vp button.vp-big:hover { background: var(--accent); color: #0b0b0c; }
+.vp-big svg { width: 34px; height: 34px; }
+.vp-wait { position: absolute; inset: 0; margin: auto; z-index: 1; }
+.vp-time { padding: 0 6px; font-size: 0.85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vp-seek { --at: 0%; position: relative; flex: 1; min-width: 0; height: 32px; margin: 0 10px; }
+.vp-track { position: absolute; left: 0; right: 0; top: 13px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.28); }
+.vp-track b { position: absolute; left: 0; top: 0; bottom: 0; width: var(--at); border-radius: 999px; background: linear-gradient(90deg, #c93f00, #ff5a00 70%, #ff7a2e); box-shadow: 0 0 12px rgba(255, 90, 0, 0.5); }
+.vp-track i { position: absolute; top: -3px; width: 3px; height: 12px; margin-left: -1.5px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.55); }
+.vp-track::after { content: ""; position: absolute; left: var(--at); top: -4px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
+.vp-seek input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.vp-seek:has(input:focus-visible) .vp-track { outline: 2px solid var(--accent); outline-offset: 5px; }
+.vp-sound { display: inline-flex; align-items: center; }
+.vp input.vp-volume { width: 0; min-height: 0; height: 24px; margin: 0; padding: 0; border: 0; opacity: 0; background: transparent; accent-color: #fff; color-scheme: dark; transition: width 0.2s, opacity 0.2s; }
+@media (hover: hover) {
+  .vp-sound:hover .vp-volume, .vp-volume:focus-visible { width: 72px; margin-right: 8px; opacity: 1; }
+}
+@media (hover: none) { .vp input.vp-volume { display: none; } }
+@container (max-width: 460px) {
+  .vp-time { display: none; }
+  .vp button.vp-big { width: 60px; height: 60px; }
+}
+.vp:fullscreen { border-radius: 0; }
+.vp:fullscreen video { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; border-radius: 0; }
 
 /* Highlite Reel */
 .frag-head { align-items: center; margin-bottom: 20px; padding-bottom: 0; }

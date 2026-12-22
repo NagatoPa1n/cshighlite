@@ -405,6 +405,18 @@ const en = {
     endNote: "Ends with your FACEIT level and the CSHighlite end screen.",
   },
 
+  player: {
+    label: "Video player",
+    play: "Play",
+    pause: "Pause",
+    seek: "Position in the video",
+    speed: "Speed",
+    mute: "Mute",
+    unmute: "Sound on",
+    volume: "Volume",
+    full: "Full screen",
+    exitFull: "Exit full screen",
+  },
   render: {
     availableUntil: "Available until",
     cantOpen: "Can't open this video",

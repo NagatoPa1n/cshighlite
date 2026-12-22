@@ -7,6 +7,7 @@ import ClipActions from "@/components/ClipActions";
 import ProgressBar from "@/components/ProgressBar";
 import DeleteClipButton from "@/components/DeleteClipButton";
 import StatusBadge from "@/components/StatusBadge";
+import VideoPlayer from "@/components/VideoPlayer";
 import { api } from "@/lib/api";
 import { RENDER_FINISHED, renderStatus, timeAgo } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
@@ -97,7 +98,7 @@ export default function RenderPage() {
           {done ? (
             <div className="player">
               <span className="clip-kind player-kind">{kindLabel}</span>
-              <video src={render.videoUrl!} poster={render.thumbnailUrl ?? undefined} controls playsInline />
+              <VideoPlayer src={render.videoUrl!} poster={render.thumbnailUrl ?? undefined} kills={render.killTimes} />
             </div>
           ) : render.status === "FAILED" ? (
             <div className="rendering">

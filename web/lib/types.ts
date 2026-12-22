@@ -88,6 +88,8 @@ export interface Render {
   downloadUrl: string | null;
   thumbnailUrl: string | null;
   createdAt: string;
+  /** When each kill happens in the video (seconds); empty for videos made before this was saved. */
+  killTimes?: number[];
 }
 
 /** A clip cut by hand in the 2D replay: whose eyes, which round, which ticks. */
