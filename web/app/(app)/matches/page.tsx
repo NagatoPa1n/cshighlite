@@ -84,7 +84,7 @@ export default function MatchesPage() {
   }, []);
 
   async function onFile(file: File | undefined) {
-    if (!file) return;
+    if (!file || upload) return;
     setError(null);
     if (!/\.dem(\.(zst|gz))?$/i.test(file.name)) {
       setError(t.matches.notDemo);
@@ -96,6 +96,8 @@ export default function MatchesPage() {
     try {
       await uploadDemo(file, (percent) => setUpload({ name: file.name, percent }));
       setNotice(t.matches.uploaded(file.name));
+      setDropOpen(false);
+      if (window.location.hash === "#upload") history.replaceState(null, "", window.location.pathname);
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -104,6 +106,41 @@ export default function MatchesPage() {
       if (fileInput.current) fileInput.current.value = "";
     }
   }
+
+  // Drop area: opened by the browser extension (/matches#upload), and shown whenever a file is dragged over the page.
+  const [dropOpen, setDropOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const onFileRef = useRef(onFile);
+  onFileRef.current = onFile;
+  useEffect(() => {
+    const fromHash = () => { if (window.location.hash === "#upload") setDropOpen(true); };
+    fromHash();
+    let away = 0;
+    const hasFile = (e: DragEvent) => Boolean(e.dataTransfer?.types.includes("Files"));
+    const over = (e: DragEvent) => {
+      if (!hasFile(e)) return;
+      e.preventDefault(); // otherwise the browser opens the file instead
+      setDragging(true);
+      clearTimeout(away);
+      away = window.setTimeout(() => setDragging(false), 300); // dragover repeats while the file is over the page
+    };
+    const drop = (e: DragEvent) => {
+      if (!hasFile(e)) return;
+      e.preventDefault();
+      clearTimeout(away);
+      setDragging(false);
+      onFileRef.current(e.dataTransfer?.files[0]);
+    };
+    window.addEventListener("hashchange", fromHash);
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", drop);
+    return () => {
+      clearTimeout(away);
+      window.removeEventListener("hashchange", fromHash);
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("drop", drop);
+    };
+  }, []);
 
   const all = matches ?? [];
   const stats = [
@@ -158,6 +195,15 @@ export default function MatchesPage() {
       )}
       {error && <div className="alert alert-bad">{error}</div>}
       {notice && <div className="alert alert-info">{notice}</div>}
+      {(dropOpen || dragging) && !upload && (
+        <button type="button" className={dragging ? "drop-demo over" : "drop-demo"} onClick={() => fileInput.current?.click()}>
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M12 16V4M6 10l6-6 6 6M4 20h16" />
+          </svg>
+          <b>{t.matches.dropTitle}</b>
+          <span className="muted small">{t.matches.dropText}</span>
+        </button>
+      )}
       {upload && (
         <div className="upload">
           <span className="upload-name">{t.matches.uploading(upload.name)}</span>

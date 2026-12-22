@@ -281,6 +281,8 @@ const uz: Dict = {
     autoImportTitle: "Yangi FACEIT matchlarini avtomatik import qilish",
     autoImport: "Avto-import",
     upload: "Demo yuklash",
+    dropTitle: "Demoni shu yerga tashlang",
+    dropText: "yoki bosib faylni tanlang (.dem, .dem.zst, .dem.gz)",
     notDemo: "CS2 demosini tanlang: .dem, .dem.zst yoki .dem.gz fayl.",
     rescanTitle: "Saqlangan demolardagi lahzalarni eng yangi qoidalar bilan qayta topish",
     rescan: "Qayta skanerlash",

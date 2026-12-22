@@ -282,6 +282,8 @@ const en = {
     autoImportTitle: "Import new FACEIT matches automatically",
     autoImport: "Auto-import",
     upload: "Upload demo",
+    dropTitle: "Drop your demo here",
+    dropText: "or press to choose the file (.dem, .dem.zst, .dem.gz)",
     notDemo: "Pick a CS2 demo: a .dem, .dem.zst or .dem.gz file.",
     rescanTitle: "Find highlights in your stored demos again with the latest rules",
     rescan: "Re-scan",

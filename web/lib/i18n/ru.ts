@@ -283,6 +283,8 @@ const ru: Dict = {
     autoImportTitle: "Автоматически импортировать новые матчи с FACEIT",
     autoImport: "Автоимпорт",
     upload: "Загрузить демо",
+    dropTitle: "Перетащи демо сюда",
+    dropText: "или нажми и выбери файл (.dem, .dem.zst, .dem.gz)",
     notDemo: "Выберите демо CS2: файл .dem, .dem.zst или .dem.gz.",
     rescanTitle: "Заново найти хайлайты в сохранённых демо по новым правилам",
     rescan: "Пересканировать",
