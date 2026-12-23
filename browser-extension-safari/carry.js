@@ -6,7 +6,7 @@
   if (!yes) return;
   const port = chrome.runtime.connect({ name: "carry" });
   const me = await fetch("/api/me", { credentials: "same-origin", cache: "no-store" }).catch(() => null);
-  if (!me?.ok) return port.postMessage(me?.status === 401 ? { signin: true } : { failed: true });
+  if (!me?.ok) return port.postMessage(me?.status === 401 ? { signin: true } : { failed: `site: ${me?.status ?? "no answer"}` });
 
   const parts = [];
   port.onMessage.addListener(async (m) => {
@@ -16,7 +16,7 @@
       parts.push(new Blob([bytes])); // blobs can be moved out of memory by the browser
       port.postMessage({ got: true });
     }
-    if (m.end) upload(new Blob(parts, { type: "application/octet-stream" }), m.end).then((id) => port.postMessage({ done: id }), () => port.postMessage({ failed: true }));
+    if (m.end) upload(new Blob(parts, { type: "application/octet-stream" }), m.end).then((id) => port.postMessage({ done: id }), (e) => port.postMessage({ failed: `upload: ${e.message}` }));
   });
   port.postMessage({ ready: true });
 

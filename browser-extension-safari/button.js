@@ -25,7 +25,7 @@
     let phase = mine?.phase ?? "idle";
     if (["start", "get", "put"].includes(phase) && Date.now() - mine.at > 180000) phase = "failed";
     const button = host.shadowRoot.querySelector("button");
-    const words = { idle: t.upload, start: t.start, press: t.press, signin: t.signin, get: `${t.get} ${mine?.percent}%`, put: `${t.put} ${mine?.percent}%`, done: t.done, failed: t.failed, manual: t.manual }[phase];
+    const words = { idle: t.upload, start: t.start, press: t.press, signin: t.signin, get: `${t.get} ${mine?.percent}%`, put: `${t.put} ${mine?.percent}%`, done: t.done, failed: t.failed, manual: t.manual, allow: t.first }[phase];
     button.querySelector("span").textContent = note || words;
     button.style.setProperty("--p", phase === "get" ? `${mine.percent / 2}%` : phase === "put" ? `${50 + mine.percent / 2}%` : phase === "done" ? "100%" : "0%");
     button.disabled = ["start", "get", "put"].includes(phase);
@@ -34,13 +34,19 @@
 
   async function press() {
     note = "";
-    const res = await chrome.runtime.sendMessage({ type: "begin", match: match() });
+    let res = null;
+    try { res = await chrome.runtime.sendMessage({ type: "begin", match: match() }); } catch { /* answered below */ }
+    if (!res) { // the extension's background part does not answer: go on by hand
+      await chrome.storage.local.set({ job: { match: match(), phase: "manual", why: "background not running", at: Date.now() } });
+      return demoButton()?.click();
+    }
     if (res?.busy) {
       note = CSHL_TEXTS[cshlLang((await chrome.storage.local.get("lang")).lang)].busy;
       draw();
       setTimeout(() => { note = ""; draw(); }, 4000);
     } else if (res?.ok) {
       const own = demoButton(), room = match();
+      document.dispatchEvent(new CustomEvent("cshighlite:arm"));
       if (!own) return; // the button now asks the player to press it
       own.click();
       setTimeout(() => chrome.runtime.sendMessage({ type: "nothing", match: room }).catch(() => {}), 25000);
@@ -78,6 +84,9 @@
   }
   let room = null;
 
+  document.addEventListener("cshighlite:demo", (e) => {
+    if (typeof e.detail === "string") chrome.runtime.sendMessage({ type: "demo", match: match(), url: e.detail }).catch(() => {});
+  });
   chrome.storage.onChanged.addListener((c) => { if (c.job || c.lang) draw(); });
   place();
   // FACEIT changes pages without reloading, so look again now and then.

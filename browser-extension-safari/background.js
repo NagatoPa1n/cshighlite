@@ -1,5 +1,5 @@
 // Safari version. One press of the button = one demo. Safari gives extensions no downloads API, so this watches for the address
-// the page's own demo button opens, reads that same demo, and hands it to a CSHighlite tab (carry.js), which uploads it as the
+// the page's own demo button opens (webNavigation, or page.js inside the page), reads that same demo, and hands it to a CSHighlite tab (carry.js), which uploads it as the
 // signed-in player. Safari itself also saves the file, so if anything here fails the player can still choose it by hand.
 const SITE = "https://cshighlite.uz";
 const DEMO = /\.dem(\.(zst|gz))?$/i;
@@ -8,20 +8,23 @@ const STALE_MS = 3 * 60 * 1000; // a job that said nothing for this long is dead
 const PIECE = 1536 * 1024; // bytes per message to the tab; a multiple of 3, so the base64 needs no padding
 
 const getJob = async () => (await chrome.storage.local.get("job")).job ?? null;
-/** job: { match, phase: press|signin|get|put|done|failed|manual, percent, at, matchId, tab, url, name } */
+/** job: { match, phase: allow|press|signin|get|put|done|failed|manual, percent, at, matchId, tab, url, name, why }
+ * why: shown in the popup when it did not work */
 async function setJob(changes) {
   const job = { ...(await getJob()), ...changes, at: Date.now() };
   if (!["get", "put"].includes(job.phase)) delete job.url; // the demo's address is kept only while it is needed
   await chrome.storage.local.set({ job });
 }
 const running = (job) => job && ["get", "put"].includes(job.phase) && Date.now() - job.at < STALE_MS;
+const allowed = () => chrome.permissions.contains({ origins: chrome.runtime.getManifest().host_permissions }).catch(() => true);
 const waiting = (job) => job?.phase === "press" && Date.now() - job.at < WAIT_MS;
 const nameIn = (url) => { try { return decodeURIComponent(new URL(url).pathname.split("/").pop()); } catch { return ""; } };
 
 let taking = false; // the page may open the address twice (new tab, then the file)
-chrome.webNavigation.onBeforeNavigate.addListener(async ({ url }) => {
+const HOSTS = /\.(faceit-cdn\.net|backblazeb2\.com)$/;
+async function take(url) {
   const name = nameIn(url);
-  if (taking || !DEMO.test(name)) return;
+  if (taking || !DEMO.test(name) || new URL(url).protocol !== "https:" || !HOSTS.test(new URL(url).hostname)) return;
   taking = true;
   try {
     if (!waiting(await getJob())) return;
@@ -32,7 +35,8 @@ chrome.webNavigation.onBeforeNavigate.addListener(async ({ url }) => {
   } finally {
     taking = false;
   }
-}, { url: [{ hostSuffix: ".faceit-cdn.net", schemes: ["https"] }, { hostSuffix: ".backblazeb2.com", schemes: ["https"] }] });
+}
+chrome.webNavigation?.onBeforeNavigate.addListener(({ url }) => take(url));
 
 function base64(bytes) {
   let s = "";
@@ -47,14 +51,14 @@ chrome.runtime.onConnect.addListener((port) => {
   let queue = Promise.resolve();
   const say = (changes) => (queue = queue.then(() => setJob(changes)));
   const end = async (changes) => { if (over) return; over = true; await say(changes); };
-  port.onDisconnect.addListener(() => { open = false; arrived?.(); end({ phase: "failed" }); });
+  port.onDisconnect.addListener(() => { open = false; arrived?.(); end({ phase: "failed", why: "tab closed" }); });
   port.onMessage.addListener(async (m) => {
     if (m.got) arrived?.();
     if (m.put !== undefined && !over) say({ phase: "put", percent: m.put });
     if (m.signin) { await end({ phase: "signin" }); chrome.tabs.update(port.sender.tab.id, { active: true }).catch(() => {}); port.disconnect(); }
-    if (m.failed) { await end({ phase: "failed" }); chrome.tabs.remove(port.sender.tab.id).catch(() => {}); }
+    if (m.failed) { await end({ phase: "failed", why: m.failed }); chrome.tabs.remove(port.sender.tab.id).catch(() => {}); }
     if (m.done) { await end({ phase: "done", percent: 100, matchId: m.done }); chrome.tabs.remove(port.sender.tab.id).catch(() => {}); }
-    if (m.ready) read().catch(async () => { await end({ phase: "manual" }); chrome.tabs.remove(port.sender.tab.id).catch(() => {}); });
+    if (m.ready) read().catch(async (e) => { await end({ phase: "manual", why: e.message }); chrome.tabs.remove(port.sender.tab.id).catch(() => {}); });
   });
   const pass = (message) => new Promise((ok, no) => { if (!open) return no(new Error("closed")); arrived = ok; port.postMessage(message); });
 
@@ -89,11 +93,13 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     const job = await getJob();
     if (m.type === "begin") {
       if (running(job)) return reply({ busy: true });
-      await chrome.storage.local.set({ job: { match: m.match, phase: "press", percent: 0, at: Date.now() } });
-      return reply({ ok: true });
+      const ok = await allowed();
+      await chrome.storage.local.set({ job: { match: m.match, phase: ok ? "press" : "allow", percent: 0, at: Date.now() } });
+      return reply({ ok });
     }
+    if (m.type === "demo" && job?.match === m.match) await take(m.url);
     // The page's button was pressed, but no demo address was seen: go on by hand.
-    if (m.type === "nothing" && job?.match === m.match && job.phase === "press") await setJob({ phase: "manual" });
+    if (m.type === "nothing" && job?.match === m.match && job.phase === "press") await setJob({ phase: "manual", why: "demo address not seen" });
     // A CSHighlite tab asks whether it was opened for a demo. It can ask before its number is saved.
     if (m.type === "forMe") {
       for (let i = 0, j = job; i < 20 && j?.phase === "get"; i++, j = await getJob()) {
