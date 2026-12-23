@@ -71,6 +71,7 @@ export async function voiceInRecording(index, segment, rec, options) {
     if (!audible(c)) continue;
     const places = [];
     for (const part of rec.timeline) {
+      if (part.replay) continue; // the same moment again from the enemy's eyes: its voices were already heard
       const a = Math.max(c.startTick, part.startTick);
       const b = Math.min(c.endTick, part.endTick);
       if (b - a < 0.2 * rate) continue;
@@ -89,7 +90,7 @@ export async function voiceInRecording(index, segment, rec, options) {
       "-ac", "1", "-ar", String(RATE), "-f", "s16le", "-",
     ], { encoding: "buffer", maxBuffer: 64 * 1024 * 1024 });
     if (pcm.length === 0) continue;
-    out.push({ places, name: c.name || null, team: c.team || null, pcm, first: Math.min(...places.map((p) => p.from)) });
+    out.push({ file: path.join(index.dir, c.file), places, name: c.name || null, team: c.team || null, pcm, first: Math.min(...places.map((p) => p.from)) });
   }
   return out.sort((x, y) => x.first - y.first);
 }
@@ -102,4 +103,52 @@ function playerTeam(index, segment) {
   const victim = near.find((c) => c.team && (segment.killVictims ?? []).includes(c.name))?.team
     ?? (segment.voice ?? []).find((v) => v.team && (segment.killVictims ?? []).includes(v.name))?.team;
   return victim === "T" ? "CT" : victim === "CT" ? "T" : null;
+}
+
+const VOICE_LEVEL = 0.16; // loudness (RMS) every speaker is brought to: about 6 dB over the shooting once that is turned down
+const MAX_VOICE_GAIN = 10;
+
+/** How much to raise a clip so that its speech (not its pauses) reaches VOICE_LEVEL. */
+export function voiceGain(pcm) {
+  const step = RATE / 50; // 20 ms
+  const loud = [];
+  for (let at = 0; at + step <= pcm.length / 2; at += step) {
+    let sum = 0;
+    for (let i = 0; i < step; i++) sum += (pcm.readInt16LE((at + i) * 2) / 32768) ** 2;
+    loud.push(Math.sqrt(sum / step));
+  }
+  const top = loud.sort((a, b) => b - a).slice(0, Math.max(1, Math.ceil(loud.length * 0.3)));
+  const rms = top.reduce((a, b) => a + b, 0) / Math.max(1, top.length);
+  return rms < 0.0005 ? 0 : Math.min(MAX_VOICE_GAIN, VOICE_LEVEL / rms);
+}
+
+/**
+ * Puts the players' clean voices over a recording made without voice chat: all equally loud, with the game turned
+ * down while somebody talks. Returns the new sound file, or null when nobody audible talked.
+ */
+export async function addVoice(rec, index, segment, options, outFile) {
+  const clips = (await voiceInRecording(index, segment, rec, options)) ?? [];
+  const inputs = rec.audio ? ["-i", rec.audio] : ["-f", "lavfi", "-t", String(rec.seconds), "-i", "anullsrc=r=48000:cl=stereo"];
+  const chains = [];
+  let n = 0;
+  for (const c of clips) {
+    const gain = voiceGain(c.pcm);
+    if (!gain) continue;
+    for (const p of c.places) {
+      n++;
+      inputs.push("-i", c.file);
+      chains.push(`[${n}:a]atrim=${p.offset.toFixed(3)}:${(p.offset + p.seconds).toFixed(3)},asetpts=PTS-STARTPTS,aresample=48000,` +
+        `aformat=sample_fmts=fltp:channel_layouts=stereo${p.speed !== 1 ? `,atempo=${p.speed}` : ""},highpass=f=90,volume=${gain.toFixed(3)},` +
+        `alimiter=limit=0.8:level=0,adelay=${Math.round(p.from * 1000)}:all=1[v${n}]`);
+    }
+  }
+  if (n === 0) return null;
+  const all = Array.from({ length: n }, (_, i) => `[v${i + 1}]`).join("");
+  chains.push(`${all}amix=inputs=${n}:duration=longest:normalize=0,apad,asplit[talk][key]`);
+  chains.push("[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[game]");
+  chains.push("[game][key]sidechaincompress=threshold=0.015:ratio=8:attack=15:release=300[low]");
+  chains.push("[low][talk]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=0[a]");
+  await run(config.ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", ...inputs, "-filter_complex", chains.join(";"),
+    "-map", "[a]", "-c:a", "pcm_s16le", outFile], { maxBuffer: 16 * 1024 * 1024 });
+  return outFile;
 }

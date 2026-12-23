@@ -3,16 +3,19 @@
 // name of the player who was talking at that moment (from the parser's voice data), and the lines are
 // burned into the video as an .ass subtitle file.
 //
+// How a clip is written down: hearing.js (Whisper, several versions) and translate.js (Claude decides).
+//
 // options.subtitles: "off" (default) | "original" | "en" / "ru" / "uz" (written down in the language spoken,
 //                    then translated by Claude, or by free Google Translate without a key)
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { mapTime } from "./cinematic.js";
+import { mapTime, NAME_TAG } from "./cinematic.js";
 import { config } from "./config.js";
 import { log } from "./log.js";
-import { translateLines } from "./translate.js";
+import { best, hear } from "./hearing.js";
+import { translateLines, writeDown } from "./translate.js";
 import { demoVoice, voiceInRecording } from "./voice.js";
 import { fixCallouts } from "./callouts.js";
 import { hideSwearing } from "./profanity.js";
@@ -47,7 +50,6 @@ export async function makeSubtitles({ rec, segment, options, pieces, size, bar, 
   }
   const mode = options.subtitles;
   const base = path.join(workDir, `sub-${index + 1}`);
-  const wav = `${base}.wav`;
 
   // Whisper only hears speech, joined with short silences: on the whole recording it "hears" words in
   // gunfire, loops on one phrase and guesses the language from the shooting.
@@ -77,59 +79,59 @@ export async function makeSubtitles({ rec, segment, options, pieces, size, bar, 
     log(`subtitles: nobody audible talked in part ${index + 1}`);
     return null;
   }
-  fs.writeFileSync(wav, speechOnly(windows));
-
-  // A few seconds of speech are too little to tell the language (Russian came out as Czech): once a
-  // part of this video had enough, the later parts use its language.
-  const speech = windows.reduce((s, w) => s + w.seconds, 0);
-  const known = jobLanguage.get(workDir);
-  const args = [
-    "-m", config.whisperModel, "-f", wav, "-l", known?.language ?? "auto", "-ojf", "-of", base, "-np",
-    // No text carried from one piece to the next (stops "это не а это не а ..." loops), no [music]-style tokens.
-    "-mc", "0", "-sns",
-    // One word per segment (-ml 1, split on words): the words are then put back together per voice
-    // piece. Without it Whisper wrote all pieces of a part as one line, given to the first speaker.
-    "-ml", "1", "-sow",
-  ];
+  const map = segment?.mapName;
+  const files = windows.map((w, k) => {
+    const file = `sub-${index + 1}-${k + 1}.wav`;
+    fs.writeFileSync(path.join(workDir, file), clipWav(w));
+    return file;
+  });
+  let versions;
   try {
-    await transcribe(args);
+    versions = await hear(files, { workDir, model: config.whisperModel, map, transcribe, read: segments, clean });
   } catch (e) {
     log(`subtitles skipped: whisper failed: ${(e.stderr || e.message).toString().trim().split("\n").slice(-2).join(" ")}`);
     return null;
   }
-  let out;
-  try {
-    out = JSON.parse(fs.readFileSync(`${base}.json`, "utf8"));
-  } catch {
-    log("subtitles skipped: whisper wrote no JSON");
-    return null;
-  }
-  const language = out?.result?.language ?? "";
-  if (!known && language && speech >= LANGUAGE_SECONDS) jobLanguage.set(workDir, { language });
-  let lines = toLines(byWindow(segments(out), windows), windows);
 
-  // Who said it: with demo voice, the speaker of the piece; with the game sound, the player whose mic
-  // was on for most of the line.
-  if (source === "game sound" && talk) lines = lines.map((l) => ({ ...l, ...speakerOf(l, talk) }));
-  if (source === "demo voice" || talk) lines = lines.filter((l) => l.name);
+  // Who said it: with demo voice, the speaker of the clip; with the game sound, the player whose mic was on for most of it.
+  const clips = windows.map((w, k) => {
+    const place = w.places[0];
+    const who = w.name ? { name: w.name, team: w.team } : talk ? speakerOf({ from: place.from, to: place.to }, talk) : {};
+    return { window: w, versions: versions[k], ...who };
+  }).filter((c) => c.versions.length > 0 && (c.name || (source === "game sound" && !talk)));
+
+  // Claude compares the versions, writes what was really said and translates it. Without a key (or when it fails):
+  // the version Whisper was surest of, then the free translator.
+  let texts = clips.length ? await writeDown(clips, { map, language: TRANSLATED[mode] ?? null }) : [];
+  const byClaude = texts !== null;
+  if (!byClaude) {
+    const picked = clips.map((c) => {
+      const v = best(c.versions, map);
+      return v && heardWell(v) ? v : null;
+    });
+    texts = picked.map((v) => v && (/[а-яё]/i.test(v.text) ? fixCallouts(v.text, map) : v.text));
+    if (TRANSLATED[mode]) {
+      const todo = picked.map((v, i) => i).filter((i) => texts[i] && !(mode === "en" ? /^[^а-яё]*$/i : mode === "ru" ? /[а-яё]/i : /$^/).test(texts[i]));
+      const out = todo.length ? await translateLines(todo.map((i) => texts[i]), mode) : null;
+      out?.forEach((t, n) => { if (t) texts[todo[n]] = t; });
+    }
+  }
+  let lines = [];
+  clips.forEach((c, i) => {
+    if (!texts[i]) return;
+    // The line lasts as long as the words heard in the clip.
+    const from = LEAD + Math.max(0, Math.min(...c.versions.map((v) => v.from)) - LEAD);
+    const to = Math.max(from + 0.2, ...c.versions.map((v) => v.to));
+    const own = toLines([{ text: texts[i], from, to }], [{ ...c.window, at: LEAD }]);
+    lines.push(...own.map((l) => (c.name ? { ...l, name: c.name, team: c.team } : l)));
+  });
   lines = dropRepeats(lines.sort((a, b) => a.from - b.from));
   if (lines.length === 0) {
     log(`subtitles: nothing said in part ${index + 1}`);
     return null;
   }
-
-  // Callouts written the way players know them ("кт" -> "КТ") before any translation, so they survive it.
-  if (language === "ru") lines = lines.map((l) => ({ ...l, text: fixCallouts(l.text, segment?.mapName) }));
-  if (TRANSLATED[mode] && language !== mode) {
-    const texts = await translateLines(lines.map((l) => l.text), TRANSLATED[mode], mode, language);
-    if (texts) lines = lines.map((l, i) => ({ ...l, text: texts[i] || l.text }));
-    // Russian callout spellings a translator left as they were: English players write them in Latin letters.
-    if (mode === "en") lines = lines.map((l) => ({ ...l, text: l.text.replace(/(?<![\p{L}\p{N}])КТ(?![\p{L}\p{N}])/gu, "CT").replace(/(?<![\p{L}\p{N}])СИ ТИ(?![\p{L}\p{N}])/gu, "CT spawn") }));
-  }
-  // Russian subtitles from speech in another language: callouts written the Russian way too.
-  if (mode === "ru" && language !== "ru") {
-    lines = lines.map((l) => ({ ...l, text: fixCallouts(l.text, segment?.mapName) }));
-  }
+  // Callouts written the way players know them ("кт" -> "КТ").
+  lines = lines.map((l) => ({ ...l, text: /[а-яё]/i.test(l.text) ? fixCallouts(l.text, map) : l.text }));
 
   // Swear words with one letter hidden ("с*ка"): see profanity.js.
   lines = lines.map((l) => ({ ...l, text: hideSwearing(l.text) }));
@@ -137,9 +139,11 @@ export async function makeSubtitles({ rec, segment, options, pieces, size, bar, 
   // Slow motion stretches the part: move the lines with it.
   lines = lines.map((l) => ({ ...l, from: mapTime(pieces, l.from), to: mapTime(pieces, l.to) }));
   lines = spread(lines);
+  // Tall videos: the player's name tag sits where the subtitles are, so they stay above it while it is shown.
+  if (options.nameTags && size[1] > size[0]) lines = lines.map((l) => (l.from < NAME_TAG.end ? { ...l, up: true } : l));
   const file = `${base}.ass`;
   fs.writeFileSync(file, toAss(lines, size, bar));
-  log(`subtitles: ${lines.length} line(s) in part ${index + 1} from ${source} (${language || "?"} → ${mode})`);
+  log(`subtitles: ${lines.length} line(s) in part ${index + 1} from ${source}, ${clips.length} of ${windows.length} voice clips understood${byClaude ? " with Claude" : ""} (${mode})`);
   return path.basename(file);
 }
 
@@ -149,7 +153,7 @@ const RATE = 16000; // Whisper's sample rate
 const PAD_BEFORE = 0.3; // voice packets and the sound heard in the recording don't line up to the frame
 const PAD_AFTER = 0.5;
 const JOIN_GAP = 0.6; // mic stretches closer than this are one piece
-const SILENCE = 2.0; // silence put between pieces: Whisper starts a new line for each
+const TAIL = 0.5; // silence after each piece
 const LEAD = 0.3; // silence before each piece, so a short word at its very start is not clipped
 // Each piece is raised to this level: quiet mics ("кт" said softly) were too quiet for Whisper. Not to
 // full scale: very loud audio makes Whisper write as if shouted (ALL CAPS, words run together).
@@ -157,9 +161,6 @@ const TARGET_PEAK = 0.5;
 const MAX_GAIN = 12;
 const MAX_LINE_SECONDS = 6;
 const LINE_CHARS = 48;
-const LANGUAGE_SECONDS = 6; // speech needed before a part's detected language is trusted for the next parts
-/** Language found for each job (by its work folder). */
-const jobLanguage = new Map();
 
 /** Stretches of the recording (seconds) when an audible player talked: [{ from, to }], merged and padded. */
 export function speechWindows(talk, total) {
@@ -176,22 +177,11 @@ export function speechWindows(talk, total) {
   return out.filter((w) => w.to - w.from >= 0.4);
 }
 
-/**
- * WAV (16 kHz mono) with only the windows' sound (each window's pcm), silence between them.
- * Sets each window's `at` (where it starts in that WAV) and `seconds` (its length).
- */
-function speechOnly(windows) {
-  const silence = Buffer.alloc(Math.round(SILENCE * RATE) * 2);
-  const lead = Buffer.alloc(Math.round(LEAD * RATE) * 2);
-  const chunks = [];
-  let at = 0;
-  for (const w of windows) {
-    w.at = at + LEAD;
-    w.seconds = w.pcm.length / 2 / RATE;
-    chunks.push(lead, louder(w.pcm), silence);
-    at += LEAD + w.seconds + SILENCE;
-  }
-  const data = Buffer.concat(chunks);
+/** WAV (16 kHz mono) of one window's pcm, with a little silence around it. Sets the window's `seconds` (its length). */
+function clipWav(w) {
+  w.seconds = w.pcm.length / 2 / RATE;
+  const quiet = (s) => Buffer.alloc(Math.round(s * RATE) * 2);
+  const data = Buffer.concat([quiet(LEAD), louder(w.pcm), quiet(TAIL)]);
   const head = Buffer.alloc(44);
   head.write("RIFF", 0);
   head.writeUInt32LE(36 + data.length, 4);
@@ -206,45 +196,6 @@ function speechOnly(windows) {
   head.write("data", 36);
   head.writeUInt32LE(data.length, 40);
   return Buffer.concat([head, data]);
-}
-
-/** Index of the window a stretch of the WAV belongs to: the one it overlaps most, else the nearest. */
-function windowOf(s, windows) {
-  let best = -1;
-  let bestScore = -Infinity;
-  windows.forEach((w, i) => {
-    const overlap = Math.min(s.to, w.at + w.seconds) - Math.max(s.from, w.at);
-    const score = overlap > 0 ? overlap : -Math.min(Math.abs(s.from - (w.at + w.seconds)), Math.abs(w.at - s.to));
-    if (score > bestScore) {
-      bestScore = score;
-      best = i;
-    }
-  });
-  return best;
-}
-
-/** Whisper's words joined back into one segment per voice piece (words keep their order). */
-export function byWindow(segs, windows) {
-  const out = [];
-  let lastWin = -1;
-  for (const s of segs) {
-    const win = windowOf(s, windows);
-    const prev = out[out.length - 1];
-    if (prev && win === lastWin) {
-      prev.text = `${prev.text} ${s.text}`.replace(/\s+([.,!?…])/g, "$1");
-      prev.to = Math.max(prev.to, s.to);
-      prev.ps.push(s.p);
-    } else {
-      out.push({ ...s, ps: [s.p] });
-    }
-    lastWin = win;
-  }
-  return out
-    .map(({ ps, ...s }) => {
-      const known = ps.filter((p) => p != null);
-      return { ...s, p: known.length ? known.reduce((a, b) => a + b, 0) / known.length : null };
-    })
-    .filter(heardWell);
 }
 
 /** A copy of 16-bit PCM raised so its loudest sample reaches TARGET_PEAK (at most MAX_GAIN times). */
@@ -465,6 +416,7 @@ function speakers(segment, rec, options) {
   for (const v of segment.voice) {
     if (options?.voice === "team" && mine && v.team && v.team !== mine) continue;
     for (const part of rec.timeline) {
+      if (part.replay) continue;
       const a = Math.max(v.startTick, part.startTick);
       const b = Math.min(v.endTick, part.endTick);
       if (b < a) continue;
@@ -506,7 +458,7 @@ export function toAss(lines, [w, h], bar = 0) {
   ];
   const events = lines.map((l) => {
     const who = l.name ? `{\\c${assColor(l.team === "T" ? T_COLOR : l.team === "CT" ? CT_COLOR : "#FFFFFF")}}${escape(l.name)}:{\\c&H00FFFFFF&} ` : "";
-    return `Dialogue: 0,${assTime(l.from)},${assTime(Math.max(l.to, l.from + 0.8))},Voice,,0,0,0,,${who}${escape(l.text)}`;
+    return `Dialogue: 0,${assTime(l.from)},${assTime(Math.max(l.to, l.from + 0.8))},Voice,,0,0,${l.up ? Math.round(h * 0.23 + bar) : 0},,${who}${escape(l.text)}`;
   });
   return [...head, ...events, ""].join("\r\n");
 }
@@ -532,8 +484,8 @@ function escape(text) {
 
 /** GPU build first (seconds instead of half a minute per highlight); once it fails, the CPU build only. */
 let gpuWhisperBroken = false;
-async function transcribe(args) {
-  const opts = { maxBuffer: 32 * 1024 * 1024, timeout: 10 * 60 * 1000 };
+async function transcribe(args, cwd) {
+  const opts = { cwd, maxBuffer: 32 * 1024 * 1024, timeout: 10 * 60 * 1000 };
   if (!gpuWhisperBroken && config.whisperGpuExe && fs.existsSync(config.whisperGpuExe)) {
     try {
       await run(config.whisperGpuExe, args, opts);

@@ -113,7 +113,7 @@ export async function joinTakes(takes, outDir) {
       killTicks.push(ticks[j]);
       killReplay.push(t.replay === true);
     });
-    for (const p of t.timeline ?? []) timeline.push({ ...p, at: offset + p.at / speeds[i], speed: p.speed * speeds[i] });
+    for (const p of t.timeline ?? []) timeline.push({ ...p, at: offset + p.at / speeds[i], speed: p.speed * speeds[i], replay: t.replay === true });
     offset += lengths[i];
   });
   log(`joined ${takes.length} kill moments into ${seconds.toFixed(1)}s`);

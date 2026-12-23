@@ -26,6 +26,7 @@ export const CALLOUTS = [
 // "keep: true" keeps the word's Russian ending and only writes it in capitals: "на банане" -> "на БАНАНЕ".
 export const MAP_CALLOUTS = {
   mirage: [
+    { say: "АПС", heard: ["апс", "апсы", "апсах"] },
     { say: "ЛАДДЕР", heard: ["ладдер", "лестница", "лестнице", "ladder"] },
     { say: "ФАЕРБОКС", heard: ["фаербокс", "файербокс", "firebox"] },
     { say: "ТИКЕТ", heard: ["тикет", "тикетах", "ticket", "booth"] },
@@ -51,7 +52,7 @@ export const MAP_CALLOUTS = {
     { say: "ЯМА", heard: ["яма", "яме", "яму", "ямы"], keep: true },
     { say: "БАЛКОН", heard: ["балкон"], keep: true },
     { say: "ЛИБА", heard: ["либа", "либе", "либу", "библиотека", "библиотеке", "library"] },
-    { say: "АПЫ", heard: ["апы", "апсы", "апах", "апартаменты", "апарты"] },
+    { say: "АПЫ", heard: ["апы", "апс", "апсы", "апах", "апартаменты", "апарты"] },
     { say: "КАР", heard: ["кар", "car"] },
     { say: "ТРИ ТАЧКИ", heard: ["три тачки", "три машины"] },
   ],
@@ -170,6 +171,40 @@ function compile(list) {
 
 const PATTERNS = compile([...COMMON_CALLOUTS, ...CALLOUTS]);
 const MAP_PATTERNS = Object.fromEntries(Object.entries(MAP_CALLOUTS).map(([m, list]) => [m, compile(list)]));
+
+// What Whisper is told to expect: calls the way players say them. Whole short calls work much better than a list of
+// words (with a list it still wrote "Коннето" for "Кон нету").
+const HINTS = {
+  ru: "Один кон. Мид нету. Двое Б апс. Кар, молли. Он лоу. Дай флеш. Найс шот. Рамп чисто. Ещё один мид. Кт смок. Connector, one mid. Го пуш.",
+  en: "One connector. Nobody mid. Two B apps. Car, molly. He's low. Flash me. Nice shot. Ramp clear. One more mid. CT smoke. Go push.",
+};
+/** The hint for Whisper: this map's own places, then the calls (the end of the hint counts most). */
+export function hints(map, lang) {
+  const own = (MAP_CALLOUTS[mapKey(map)] ?? [])
+    .map(({ heard }) => heard.find((h) => (lang === "ru" ? /^[а-яё ]+$/i : /^[a-z ]+$/i).test(h)))
+    .filter(Boolean);
+  return `${own.length ? `Counter-Strike 2: ${own.join(", ")}. ` : ""}${HINTS[lang]}`;
+}
+
+// Calls Whisper keeps mishearing the same way, corrected by players who were there: [pattern, what was said].
+// Only sounds that make no sense in the game, so normal sentences are not touched.
+const W = "(?<![\\p{L}\\p{N}])";
+const E = "(?![\\p{L}\\p{N}])";
+const MISHEARD = [
+  [new RegExp(`${W}(more|one|two|top|last)[ ,]+(?:meat|meet|meets|mead)${E}`, "giu"), "$1 mid"],
+  [new RegExp(`${W}(?:конь|коня|кони|кон)[ ,]*(?:нету|нето|это|ето)${E}|${W}кон+ет[оу]${E}`, "giu"), "Кон нету"],
+  [new RegExp(`${W}(?:[эеа]дин|один|engine|enjin|edin|adin|odin)[ ,]+(?:бафс|бапс|бабс|баффс|buffs|babs|baps)${E}`, "giu"), "Один Б апс"],
+  [new RegExp(`${W}(?:бафс|бапс|бабс)${E}`, "giu"), "Б апс"],
+  [new RegExp(`${W}кармол[иыл]${E}`, "giu"), "Кар, молли"],
+];
+export function fixMisheard(text) {
+  return MISHEARD.reduce((t, [re, to]) => t.replace(re, to), text);
+}
+
+/** Names of the places on a map, for Claude. */
+export function placeNames(map) {
+  return [...(MAP_CALLOUTS[mapKey(map)] ?? []), ...CALLOUTS].map(({ say, heard }) => `${say} (${heard.slice(0, 3).join(", ")})`);
+}
 
 /** "de_mirage" / "Mirage" -> "mirage" */
 const mapKey = (map) => String(map ?? "").toLowerCase().replace(/^(de|cs|ar)_/, "").replace(/[^a-z0-9]/g, "");

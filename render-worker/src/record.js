@@ -198,7 +198,9 @@ export async function recordHighlight(cs2, segment, outDir, options, tickRate = 
     log(`round ${segment.round} (${segment.label}): ${camera} camera, ${shots.length} shots`);
     const takes = [];
     for (const [i, shot] of shots.entries()) {
-      const take = await recordSegment(cs2, { ...segment, ...shot }, path.join(outDir, `shot-${i + 1}`), options, tickRate);
+      // A replay shows a moment again: its voices were already heard, so they are off there.
+      const again = camera === "replays" && shot.pov !== segment.playerName;
+      const take = await recordSegment(cs2, { ...segment, ...shot }, path.join(outDir, `shot-${i + 1}`), again ? { ...options, voice: "off" } : options, tickRate);
       // Through a victim's eyes: the picture stops at the death (see FREEZE_AT in shots.js).
       if (shot.freezeTick) take.freezeAt = Math.max(0, (shot.freezeTick - shot.startTick) / tickRate);
       // Shots through an enemy's eyes play a little faster. Replays after the player's POV keep that

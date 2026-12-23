@@ -8,6 +8,7 @@ import { getDemo } from "./demo.js";
 import { INTRO_SECONDS, introPicture, recordFps } from "./cinematic.js";
 import { endScreen, finish, imageClip, prepareSegment, telegramCopy, thumbnail, videoSize } from "./edit.js";
 import { log } from "./log.js";
+import { addVoice, demoVoice } from "./voice.js";
 import { jobSteps, Progress } from "./progress.js";
 import { applyView, loadDemo, recordHighlight, setupRecording } from "./record.js";
 
@@ -64,7 +65,19 @@ async function make(job, report, clock) {
           await applyView(cs2, job.options);
           loaded = s.matchId;
         }
-        recordings.push(await recordHighlight(cs2, s, path.join(workDir, `seg-${i + 1}`), job.options));
+        // Voice chat: the clean voices out of the demo are put over the game afterwards (louder than the shooting).
+        // CS2 plays them itself only when they can't be taken out of the demo.
+        const dir = path.join(workDir, `seg-${i + 1}`);
+        const voices = job.options?.voice === "off" ? null : await demoVoice(s);
+        const rec = await recordHighlight(cs2, s, dir, voices ? { ...job.options, voice: "off" } : job.options);
+        if (voices) {
+          try {
+            rec.audio = (await addVoice(rec, voices, s, job.options, path.join(dir, "with-voice.wav"))) ?? rec.audio;
+          } catch (e) {
+            log(`voice: could not be added (${(e.stderr || e.message).toString().trim().split("\n").pop()})`);
+          }
+        }
+        recordings.push(rec);
       } catch (e) {
         // CS2 closing while it plays a demo means it crashed on that demo (seen with some FACEIT
         // demos, also without HLAE). Say so instead of the bare "Lost connection" message.
