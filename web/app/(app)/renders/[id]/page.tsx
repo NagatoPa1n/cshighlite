@@ -39,7 +39,7 @@ export default function RenderPage() {
   const finished = render ? RENDER_FINISHED.has(render.status) : false;
 
   // Live progress from the backend, with a slow poll as a fallback.
-  // Reconnects only when the job finishes, not on every progress update.
+  // Made again only when the job finishes, not on every progress update; after a lost connection the browser reconnects by itself.
   useEffect(() => {
     if (!loaded || finished) return;
     const events = new EventSource(`/api/renders/${id}/events`);
@@ -48,8 +48,7 @@ export default function RenderPage() {
       if (data.status === "DONE") load(); // fetch the video URL
       else setRender((r) => (r ? { ...r, status: data.status, progress: data.progress, error: data.error } : r));
     });
-    events.onerror = () => events.close();
-    const poll = setInterval(load, 10000);
+    const poll = setInterval(load, 5000);
     return () => {
       events.close();
       clearInterval(poll);

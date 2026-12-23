@@ -8,10 +8,22 @@ import { getDemo } from "./demo.js";
 import { INTRO_SECONDS, introPicture, recordFps } from "./cinematic.js";
 import { endScreen, finish, imageClip, prepareSegment, telegramCopy, thumbnail, videoSize } from "./edit.js";
 import { log } from "./log.js";
+import { jobSteps, Progress } from "./progress.js";
 import { applyView, loadDemo, recordHighlight, setupRecording } from "./record.js";
 
-/** Records and edits one job. report(status, progress) is called along the way. */
+/** Records and edits one job. report(status, progress) is called along the way, every time the percent changes. */
 export async function render(job, report) {
+  const clock = { current: null };
+  let ok = false;
+  try {
+    await make(job, report, clock);
+    ok = true;
+  } finally {
+    clock.current?.stop(ok); // before DONE or FAILED is reported, so no late percent follows it
+  }
+}
+
+async function make(job, report, clock) {
   const workDir = path.join(config.workDir, "jobs", job.jobId);
   fs.mkdirSync(workDir, { recursive: true });
   // Kept so the job can be re-run with `npm run replay` while debugging.
@@ -22,7 +34,11 @@ export async function render(job, report) {
   const video = videoSettings(job.options);
   log(`job ${job.jobId}: ${job.kind} "${job.title ?? ""}" with ${segments.length} segment(s), ${video.label}`);
 
-  report("RECORDING", 1);
+  const progress = new Progress(
+    jobSteps(segments, new Set(segments.map((s) => s.matchId)).size, recordFps(job.options, video.fps)),
+    report, path.join(config.workDir, "timings.json"));
+  clock.current = progress;
+  progress.next(); // demos
   // Download all demos first so CS2 isn't kept waiting.
   const demos = new Map();
   for (const s of segments) {
@@ -34,13 +50,14 @@ export async function render(job, report) {
   const cs2 = new Cs2(path.join(workDir, "cs2-console.log"));
   const recordings = [];
   try {
+    progress.next(); // start CS2
     await cs2.start(...video.record);
     // Motion blur records twice the frames and blends them later.
     await setupRecording(cs2, recordFps(job.options, video.fps));
-    report("RECORDING", 5);
 
     let loaded = null;
     for (const [i, s] of segments.entries()) {
+      progress.next(); // record this highlight
       try {
         if (loaded !== s.matchId) {
           await loadDemo(cs2, demos.get(s.matchId));
@@ -59,7 +76,6 @@ export async function render(job, report) {
         }
         throw e;
       }
-      report("RECORDING", 5 + Math.round(((i + 1) / segments.length) * 65));
     }
   } finally {
     letSleep();
@@ -75,13 +91,13 @@ export async function render(job, report) {
     }
   }
 
-  report("ENCODING", 72);
   const parts = [];
   for (const [i, rec] of recordings.entries()) {
+    progress.next(); // edit this highlight
     parts.push(await prepareSegment(rec, job.options, path.join(workDir, `part-${i + 1}.mp4`), video,
       { segment: segments[i], index: i, total: recordings.length, workDir }));
-    report("ENCODING", 72 + Math.round(((i + 1) / recordings.length) * 18));
   }
+  progress.next(); // intro, end screen, joining, music
   // Intro title card (Highlite Reel option). A failure here never fails the video.
   if (job.options?.intro) {
     try {
@@ -103,7 +119,7 @@ export async function render(job, report) {
   const final = await finish(parts, job.options, path.join(workDir, "final.mp4"), workDir, video);
   const thumb = await thumbnail(final, path.join(workDir, "thumbnail.jpg"));
 
-  report("ENCODING", 95);
+  progress.next(); // upload
   await upload(job.videoUploadUrl, final, "video/mp4");
   await upload(job.thumbnailUploadUrl, thumb, "image/jpeg");
   // A copy small enough for the Telegram bot to send in chat (the bot falls back to a link without it).

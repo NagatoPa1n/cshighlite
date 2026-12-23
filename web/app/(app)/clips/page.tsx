@@ -30,7 +30,7 @@ export default function ClipsPage() {
         })
         .catch((e) => setError(e.message));
     load();
-    const t = setInterval(load, 8000);
+    const t = setInterval(load, 4000);
     return () => clearInterval(t);
   }, []);
 
