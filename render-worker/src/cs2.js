@@ -74,14 +74,41 @@ function consoleOpen() {
   });
 }
 
+/** CS2 this worker started and could not close yet: never the player's own game. */
+let oursOpen = false;
+
+async function gone(seconds) {
+  for (let i = 0; i < seconds; i++) {
+    if (!(await isCs2Running())) return true;
+    await sleep(1000);
+  }
+  return !(await isCs2Running());
+}
+
 /**
- * A CS2 is open before a job starts. If it is a render CS2 left over from an earlier job (its console
- * port answers), close it: "quit" through the console first (works even when CS2 runs as
- * administrator), then by force. A CS2 the user is playing (no console port) is never touched.
+ * Closes the render CS2 by force. A frozen CS2 that has administrator rights can only be closed with them:
+ * then Windows asks once ("Do you want to allow this app..."), and nobody answering is fine too.
+ */
+async function forceClose() {
+  const exec = promisify(execFile);
+  await exec("taskkill", ["/im", "cs2.exe", "/t", "/f"], { windowsHide: true, timeout: 20000 }).catch(() => {});
+  if (await gone(10)) return true;
+  log("CS2 is frozen and Windows does not let the worker close it. If Windows asks for permission now, press Yes");
+  await exec("powershell", ["-NoProfile", "-Command",
+    "Start-Process taskkill -ArgumentList '/im cs2.exe /f' -Verb RunAs -WindowStyle Hidden -Wait"], { windowsHide: true, timeout: 120000 }).catch(() => {});
+  return gone(10);
+}
+
+/**
+ * A CS2 is open before a job starts. If it is a render CS2 left over from an earlier job (this worker
+ * started it, or its console port answers), close it: "quit" through the console first, then by force.
+ * A CS2 the user is playing is never touched: the job waits a while for them to finish.
  */
 async function closeLeftoverCs2() {
-  if (!(await consoleOpen())) {
-    throw new Error("CS2 is already running on the render machine. Close it so the worker can start its own.");
+  if (!oursOpen && !(await consoleOpen())) {
+    log("CS2 is open and not from the renderer: waiting up to 10 minutes for it to be closed");
+    if (await gone(10 * 60)) return sleep(5000);
+    throw new Error("CS2 was open on the render machine for 10 minutes. Close it, then make the video again.");
   }
   log("a CS2 from an earlier render is still open: closing it");
   await new Promise((resolve) => {
@@ -89,18 +116,15 @@ async function closeLeftoverCs2() {
       socket.write("quit\n", () => setTimeout(() => { socket.destroy(); resolve(); }, 500));
     });
     socket.once("error", () => resolve());
+    socket.setTimeout(5000, () => { socket.destroy(); resolve(); });
   });
-  for (let i = 0; i < 20 && (await isCs2Running()); i++) await sleep(1000);
-  if (await isCs2Running()) {
-    const exec = promisify(execFile);
-    await exec("taskkill", ["/im", "cs2.exe", "/f"], { windowsHide: true }).catch(() => {});
-    for (let i = 0; i < 10 && (await isCs2Running()); i++) await sleep(1000);
+  if (!(await gone(15)) && !(await forceClose())) {
+    // Rather wait than fail every video in the queue one after the other.
+    log("CS2 is still stuck: waiting up to 10 minutes. Close it in Task Manager (cs2.exe, End task) or run stop-render.bat");
+    if (!(await gone(10 * 60))) throw new Error("CS2 is stuck on the render machine. Close it in Task Manager, then make the video again.");
   }
-  if (await isCs2Running()) {
-    throw new Error("CS2 from the last render is stuck and runs as administrator, so the worker cannot close it. " +
-      "Run stop-render.bat (or close CS2 in Task Manager), then start-render.bat.");
-  }
-  await sleep(3000); // let Steam notice the game has closed
+  oursOpen = false;
+  await sleep(5000); // let Steam notice the game has closed
   log("leftover CS2 closed");
 }
 
@@ -118,6 +142,8 @@ export class Cs2 {
     this.buffer = "";
     this.received = 0;
     this.waiters = [];
+    this.started = false;
+    this.frozen = false;
   }
 
   /** Starts CS2 through HLAE in a borderless window of width x height (the recording size). */
@@ -137,13 +163,21 @@ export class Cs2 {
       "-netconport", String(config.netconPort),
       "+sv_lan", "1",
     ].join(" ");
+    this.buffer = ""; // started again after a freeze: the old "main menu" message must not count
+    this.frozen = false;
+    this.started = oursOpen = true;
     log("starting CS2 through HLAE");
     const child = spawn(hlae, [
       "-customLoader", "-noGui", "-autoStart",
       "-hookDllPath", hook,
       "-programPath", config.cs2Exe,
       "-cmdLine", cs2Args,
-    ], { detached: true, stdio: "ignore" });
+    ], {
+      detached: true,
+      stdio: "ignore",
+      // The window must not minimize itself when another window is clicked: minimized, CS2 can't draw and may freeze.
+      env: { ...process.env, SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS: "0" },
+    });
     child.unref();
 
     // Wait until the console port accepts connections.
@@ -227,7 +261,7 @@ export class Cs2 {
       w.timer = setTimeout(() => {
         this.waiters = this.waiters.filter((x) => x !== w);
         // CS2's window not shown (screen off or locked, window minimized): every frame waits for Windows.
-        const hidden = (this.buffer.match(/QueuePresentAndWait\(\) looped/g) ?? []).length > 20;
+        const hidden = (this.buffer.match(/QueuePresentAndWait\(\) looped/g) ?? []).length > 3;
         reject(new Error(hidden
           ? "CS2 could not draw: its window was not on screen (screen off or locked, or CS2 minimized). Keep the PC unlocked with CS2 visible while it renders, then try again."
           : `Timed out waiting for CS2 (${pattern})`));
@@ -239,6 +273,30 @@ export class Cs2 {
     // Callers that await the promise still get the error.
     promise.catch(() => {});
     return promise;
+  }
+
+  /**
+   * Runs until `done` settles, asking CS2 every 15 s whether it is alive. A CS2 that does not answer for
+   * 90 s is frozen (usually its window was minimized): fails with a CS2_FROZEN error instead of waiting for minutes.
+   */
+  async alive(done) {
+    let over = false;
+    const end = done.finally(() => { over = true; });
+    const watch = (async () => {
+      while (!over) {
+        for (let i = 0; i < 15 && !over; i++) await sleep(1000);
+        if (over) return;
+        try {
+          await this.run("echo alive", 90000);
+        } catch (e) {
+          if (over || /Lost connection/.test(e.message)) return; // `done` reports a crash itself
+          this.frozen = true;
+          throw Object.assign(new Error("CS2 froze while recording (its window was probably minimized or covered). Keep CS2 open and don't click it while it renders."), { code: "CS2_FROZEN" });
+        }
+      }
+    })();
+    watch.catch(() => {});
+    await Promise.race([end, watch.then(() => end)]);
   }
 
   /** Sends a command followed by an echo marker and waits for the marker, so commands run in order. */
@@ -257,21 +315,20 @@ export class Cs2 {
       } catch {
         // already gone
       }
-      for (let i = 0; i < 30 && (await isCs2Running()); i++) await sleep(1000);
+      await gone(this.frozen ? 5 : 30); // a frozen CS2 will not quit by itself
     }
     this.socket?.destroy();
-    // CS2 sometimes hangs after printing its shutdown messages. Only our own instance is touched:
-    // the one started with our -netconport (start() refuses to run when another CS2 is open).
-    if (await isCs2Running()) {
+    this.socket = null;
+    // CS2 sometimes hangs after printing its shutdown messages, or was frozen before. Only our own instance is
+    // touched: start() never starts one while another CS2 is open.
+    if (this.started && (await isCs2Running())) {
       log("CS2 did not exit after quit; closing it");
-      await promisify(execFile)("powershell", [
-        "-NoProfile", "-Command",
-        `Get-CimInstance Win32_Process -Filter "Name='cs2.exe'" | Where-Object { $_.CommandLine -like '*-netconport ${config.netconPort}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`,
-      ]).catch((e) => log(`could not close CS2: ${e.message}`));
-      if (await isCs2Running()) {
-        await promisify(execFile)("taskkill", ["/im", "cs2.exe", "/f"], { windowsHide: true }).catch(() => {});
+      if (!(await forceClose())) {
+        log("CS2 is still open; the next job will try again");
+        return;
       }
-      if (await isCs2Running()) log("CS2 is still open (it runs as administrator); the next job will try again");
     }
+    if (this.started) oursOpen = false;
+    this.started = false;
   }
 }

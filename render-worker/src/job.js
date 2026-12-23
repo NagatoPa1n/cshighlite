@@ -52,14 +52,18 @@ async function make(job, report, clock) {
   const recordings = [];
   try {
     progress.next(); // start CS2
-    await cs2.start(...video.record);
-    // Motion blur records twice the frames and blends them later.
-    await setupRecording(cs2, recordFps(job.options, video.fps));
-
     let loaded = null;
+    const open = async () => {
+      await cs2.start(...video.record);
+      // Motion blur records twice the frames and blends them later.
+      await setupRecording(cs2, recordFps(job.options, video.fps));
+      loaded = null;
+    };
+    await open();
+
     for (const [i, s] of segments.entries()) {
       progress.next(); // record this highlight
-      try {
+      for (let attempt = 1; ; attempt++) try {
         if (loaded !== s.matchId) {
           await loadDemo(cs2, demos.get(s.matchId));
           await applyView(cs2, job.options);
@@ -67,7 +71,7 @@ async function make(job, report, clock) {
         }
         // Voice chat: the clean voices out of the demo are put over the game afterwards (louder than the shooting).
         // CS2 plays them itself only when they can't be taken out of the demo.
-        const dir = path.join(workDir, `seg-${i + 1}`);
+        const dir = path.join(workDir, `seg-${i + 1}${attempt > 1 ? `-again${attempt}` : ""}`);
         const voices = job.options?.voice === "off" ? null : await demoVoice(s);
         const rec = await recordHighlight(cs2, s, dir, voices ? { ...job.options, voice: "off" } : job.options);
         if (voices) {
@@ -78,7 +82,16 @@ async function make(job, report, clock) {
           }
         }
         recordings.push(rec);
+        break;
       } catch (e) {
+        // CS2 froze, crashed or stopped answering: once more with a fresh CS2; what is already recorded is kept.
+        if (attempt < 3 && (e.code === "CS2_FROZEN" || /Lost connection to the CS2 console|CS2 could not draw|Timed out waiting for CS2/.test(e.message))) {
+          log(`round ${s.round}: ${e.message}`);
+          log(`starting CS2 again and recording round ${s.round} once more (try ${attempt + 1} of 3)`);
+          await cs2.quit();
+          await open();
+          continue;
+        }
         // CS2 closing while it plays a demo means it crashed on that demo (seen with some FACEIT
         // demos, also without HLAE). Say so instead of the bare "Lost connection" message.
         if (/Lost connection to the CS2 console/.test(e.message)) {

@@ -168,7 +168,7 @@ export async function recordSegment(cs2, segment, outDir, options, tickRate = 64
   // Only for names starting with a digit: other names switch fine, and a name the console writes a little
   // differently (symbols, emoji) must not make it step away from the right player.
   if (numeric && !(await ensurePov(cs2, name, 14))) log(`camera: could not switch to ${name}; this shot shows another player`);
-  await done;
+  await cs2.alive(done);
 
   const video = await waitForFile(outDir, ".mp4");
   const audio = findFile(outDir, ".wav");
