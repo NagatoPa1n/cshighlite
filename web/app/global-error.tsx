@@ -12,12 +12,14 @@ import { THEME_BG, THEME_COOKIE, type Theme } from "@/lib/theme";
  * It replaces the whole page, also <html>, so it has its own small styles and texts.
  */
 const TEXTS = {
-  en: { wait: "One moment…", waitText: "The site was just updated. The page will open by itself.", title: "Something went wrong", text: "Reload the page. If it does not help, try again in a minute.", reload: "Reload", home: "Home page" },
-  ru: { wait: "Секунду…", waitText: "Сайт только что обновился. Страница откроется сама.", title: "Что-то пошло не так", text: "Перезагрузите страницу. Если не поможет, попробуйте через минуту.", reload: "Перезагрузить", home: "Главная" },
-  uz: { wait: "Bir soniya…", waitText: "Sayt hozirgina yangilandi. Sahifa o‘zi ochiladi.", title: "Xatolik yuz berdi", text: "Sahifani qayta yuklang. Yordam bermasa, bir daqiqadan keyin urinib ko‘ring.", reload: "Qayta yuklash", home: "Bosh sahifa" },
+  en: { wait: "One moment…", waitText: "The page will open again by itself.", title: "Something went wrong", text: "Reload the page. If it does not help, try again in a minute.", reload: "Reload", home: "Home page" },
+  ru: { wait: "Секунду…", waitText: "Страница снова откроется сама.", title: "Что-то пошло не так", text: "Перезагрузите страницу. Если не поможет, попробуйте через минуту.", reload: "Перезагрузить", home: "Главная" },
+  uz: { wait: "Bir soniya…", waitText: "Sahifa o‘zi qayta ochiladi.", title: "Xatolik yuz berdi", text: "Sahifani qayta yuklang. Yordam bermasa, bir daqiqadan keyin urinib ko‘ring.", reload: "Qayta yuklash", home: "Bosh sahifa" },
 };
 
 const MISSING_FILE = /ChunkLoadError|Failed to load chunk|Loading (CSS )?chunk|dynamically imported module|Importing a module script failed/i;
+/** A translator or another extension changed the page under React: a reload repairs that too. */
+const CHANGED_PAGE = /(removeChild|insertBefore).*(not a child|object can not be found)|The object can not be found here/i;
 const KEY = "cshl_reloads";
 const MAX_RELOADS = 3;
 
@@ -41,7 +43,7 @@ function look(): { lang: keyof typeof TEXTS; theme: Theme } {
 }
 
 export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
-  const missing = MISSING_FILE.test(`${error?.name} ${error?.message}`);
+  const missing = [MISSING_FILE, CHANGED_PAGE].some((r) => r.test(`${error?.name} ${error?.message}`));
   const [waiting, setWaiting] = useState(missing);
   const [{ lang, theme }] = useState(look);
   const t = TEXTS[lang];

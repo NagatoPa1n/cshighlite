@@ -43,6 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
     ...META[await currentLocale()],
     metadataBase: new URL(process.env.NEXT_PUBLIC_BACKEND_URL ?? "https://cshighlite.uz"),
     manifest: "/manifest.webmanifest",
+    other: { google: "notranslate" },
     keywords: ["CSHighlite", "CS2 highlights", "FACEIT highlights", "CS2 clips", "CS2 fragmovie", "FACEIT demo", "highlight reel"],
   };
 }
@@ -70,7 +71,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const os = await currentOs();
   const theme = (await knownTheme()) ?? DEFAULT_THEME;
   return (
-    <html lang={locale} data-os={os} data-theme={theme} suppressHydrationWarning>
+    // The site has its own EN / RU / UZ. A browser translating it as well swaps the texts under React, and changing the language then crashes the page.
+    <html lang={locale} translate="no" className="notranslate" data-os={os} data-theme={theme} suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ORG_LD }} />

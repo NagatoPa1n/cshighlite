@@ -18,8 +18,8 @@ function SignInCard() {
       <div className="signin-lang"><ThemeSwitcher /><LanguageSwitcher /></div>
       <div className="signin-top">
         <Link href="/" aria-label={t.common.home}><LogoMark size={52} /></Link>
-        {/* CS + orange HIGHLITE, like the logo */}
-        <h1>{t.signin.title.split(/(highlite)/i).map((part, i) => (i % 2 ? <span key={i} className="signin-hl">{part}</span> : part))}</h1>
+        {/* CS + orange HIGHLITE, like the logo. Each part has its own span: loose texts break when a translator changes them. */}
+        <h1>{t.signin.title.split(/(highlite)/i).map((part, i) => <span key={i} className={i % 2 ? "signin-hl" : undefined}>{part}</span>)}</h1>
         <p>{t.signin.text}</p>
       </div>
       {failed && (
