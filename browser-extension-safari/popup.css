@@ -1,0 +1,14 @@
+:root { --bg: #0b0b0c; --panel: #141416; --line: #2a2a30; --fg: #f2f2f3; --quiet: #a6a6ae; }
+@media (prefers-color-scheme: light) { :root { --bg: #ccc; --panel: #dadada; --line: #b3b3b3; --fg: #161616; --quiet: #454545; } }
+body { margin: 0; width: 320px; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, sans-serif; }
+header { display: flex; align-items: center; gap: 9px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+header strong { font-size: 17px; letter-spacing: .01em; } em { font-style: normal; color: #f45600; }
+nav { margin-left: auto; display: flex; gap: 2px; }
+button { font: inherit; cursor: pointer; border: 0; border-radius: 9px; }
+nav button { padding: 4px 6px; background: none; color: var(--quiet); font-size: 12px; font-weight: 700; } nav button[aria-pressed=true] { background: #ff5a00; color: #0d0d0d; }
+main { padding: 16px; display: grid; gap: 12px; } main p { margin: 0; }
+.file { padding: 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel); overflow-wrap: anywhere; } .file small { display: block; color: var(--quiet); }
+.go { height: 44px; background: #ff5a00; color: #0d0d0d; font-weight: 700; } .go:hover { background: #ff7a30; }
+.plain { height: 40px; background: none; color: var(--fg); border: 1px solid var(--line); }
+footer { padding: 0 16px 14px; color: var(--quiet); font-size: 12px; }
+:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
