@@ -1,11 +1,9 @@
-// Safari version. Adds one button to FACEIT match pages, under FACEIT's own demo button.
-// Safari gives extensions no access to downloads, so it takes two presses: the first presses FACEIT's button for the player
-// (Safari saves the demo), the second opens CSHighlite, where the player chooses that file.
+// Safari version. Adds one button to FACEIT match pages, under FACEIT's own demo button. Pressing it presses that button for the player.
 (() => {
   const ROOM = /\/(?:cs2|csgo)\/room\/([\w-]+)/;
   const LOGO = '<svg viewBox="0 0 28 28" width="20" height="20" aria-hidden="true"><path d="M14 2l11 6.5v11L14 26 3 19.5v-11z" fill="#FF5A00"/><path d="M11 8.8l8.2 5.2-8.2 5.2z" fill="#0D0D0D"/></svg>';
   let host = null;
-  const KEEP = 60 * 60 * 1000; // how long the second step is offered
+  let note = ""; // short message instead of the state, e.g. "another demo is uploading"
 
   const match = () => ROOM.exec(location.pathname)?.[1] ?? null;
 
@@ -20,31 +18,34 @@
 
   async function draw() {
     if (!host) return;
-    const { step, lang } = await chrome.storage.local.get(["step", "lang"]);
+    const { job, lang } = await chrome.storage.local.get(["job", "lang"]);
     if (!host) return;
     const t = CSHL_TEXTS[cshlLang(lang)];
-    const phase = step && step.match === match() && Date.now() - step.at < KEEP ? step.phase : "idle";
+    const mine = job && job.match === match() ? job : null;
+    let phase = mine?.phase ?? "idle";
+    if (["start", "get", "put"].includes(phase) && Date.now() - mine.at > 180000) phase = "failed";
     const button = host.shadowRoot.querySelector("button");
-    button.querySelector("span").textContent = { idle: t.upload, press: t.press, choose: t.choose }[phase];
-    button.style.setProperty("--p", phase === "choose" ? "50%" : "0%");
-    button.onclick = () => (phase === "choose" ? window.open("https://cshighlite.uz/matches#upload", "_blank", "noopener") : press());
+    const words = { idle: t.upload, start: t.start, press: t.press, signin: t.signin, get: `${t.get} ${mine?.percent}%`, put: `${t.put} ${mine?.percent}%`, done: t.done, failed: t.failed, manual: t.manual }[phase];
+    button.querySelector("span").textContent = note || words;
+    button.style.setProperty("--p", phase === "get" ? `${mine.percent / 2}%` : phase === "put" ? `${50 + mine.percent / 2}%` : phase === "done" ? "100%" : "0%");
+    button.disabled = ["start", "get", "put"].includes(phase);
+    button.onclick = () => (phase === "manual" ? window.open("https://cshighlite.uz/matches#upload", "_blank", "noopener") : phase === "done" ? window.open(`https://cshighlite.uz/matches/${mine.matchId}`, "_blank", "noopener") : press());
   }
 
-  const save = (phase) => chrome.storage.local.set({ step: { match: match(), phase, at: Date.now() } });
-
-  function press() {
-    const own = demoButton();
-    if (!own) return save("press"); // not on the page: ask the player to press it
-    own.click();
-    save("choose");
+  async function press() {
+    note = "";
+    const res = await chrome.runtime.sendMessage({ type: "begin", match: match() });
+    if (res?.busy) {
+      note = CSHL_TEXTS[cshlLang((await chrome.storage.local.get("lang")).lang)].busy;
+      draw();
+      setTimeout(() => { note = ""; draw(); }, 4000);
+    } else if (res?.ok) {
+      const own = demoButton(), room = match();
+      if (!own) return; // the button now asks the player to press it
+      own.click();
+      setTimeout(() => chrome.runtime.sendMessage({ type: "nothing", match: room }).catch(() => {}), 25000);
+    }
   }
-
-  // The player pressed FACEIT's button after being asked to.
-  document.addEventListener("click", async (e) => {
-    if (!e.isTrusted || !match() || !demoButton()?.contains(e.target)) return;
-    const { step } = await chrome.storage.local.get("step");
-    if (step?.phase === "press" && step.match === match()) save("choose");
-  }, true);
 
   function build() {
     host = document.createElement("div");
@@ -77,7 +78,7 @@
   }
   let room = null;
 
-  chrome.storage.onChanged.addListener((c) => { if (c.step || c.lang) draw(); });
+  chrome.storage.onChanged.addListener((c) => { if (c.job || c.lang) draw(); });
   place();
   // FACEIT changes pages without reloading, so look again now and then.
   const timer = setInterval(() => (chrome.runtime?.id ? place() : (clearInterval(timer), host?.remove())), 1000);
