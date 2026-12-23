@@ -13,6 +13,15 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${backend}/api/:path*` }];
   },
+  // Files in public/ are otherwise checked again on every visit. A changed video or picture needs a new name (…v3.mp4).
+  async headers() {
+    const cache = (value: string) => [{ key: "Cache-Control", value }];
+    return [
+      { source: "/:file(example-.*)", headers: cache("public, max-age=2592000") },
+      { source: "/radar/:file*", headers: cache("public, max-age=604800") },
+      { source: "/:file(icon-.*\\.png)", headers: cache("public, max-age=604800") },
+    ];
+  },
 };
 
 export default nextConfig;

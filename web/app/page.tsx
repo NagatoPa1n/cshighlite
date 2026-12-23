@@ -13,7 +13,22 @@ export default function Home() {
   const [signedIn, setSignedIn] = useState(false);
   const [paymentsOpen, setPaymentsOpen] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const reelRef = useRef<HTMLVideoElement>(null);
   const [muted, setMuted] = useState(true);
+  // The example videos load and play only while they are on screen; with data saver on, the pictures stay.
+  useEffect(() => {
+    const saver = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (saver) return;
+    const seen = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        const video = e.target as HTMLVideoElement;
+        if (e.isIntersecting) video.play().catch(() => {});
+        else video.pause();
+      }
+    }, { threshold: 0.2 });
+    [videoRef.current, reelRef.current].forEach((v) => v && seen.observe(v));
+    return () => seen.disconnect();
+  }, []);
   function toggleSound() {
     const v = videoRef.current;
     if (!v) return;
@@ -102,11 +117,10 @@ export default function Home() {
                     ref={videoRef}
                     src="/example-ace.mp4"
                     poster="/example-ace.jpg"
-                    autoPlay
                     muted
                     loop
                     playsInline
-                    preload="metadata"
+                    preload="none"
                   />
                   <button
                     type="button"
@@ -134,13 +148,13 @@ export default function Home() {
               </div>
               <div className="hero-vertical" aria-hidden="true">
                 <video
-                  src="/example-reel-vertical.mp4"
+                  ref={reelRef}
+                  src="/example-reel-vertical.v2.mp4"
                   poster="/example-reel-vertical.jpg"
-                  autoPlay
                   muted
                   loop
                   playsInline
-                  preload="metadata"
+                  preload="none"
                 />
                 <span className="tag">9:16</span>
               </div>
