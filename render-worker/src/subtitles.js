@@ -14,7 +14,8 @@ import { promisify } from "node:util";
 import { mapTime, NAME_TAG } from "./cinematic.js";
 import { config } from "./config.js";
 import { log } from "./log.js";
-import { best, hear } from "./hearing.js";
+import { alike, best, certain, hear } from "./hearing.js";
+import { openListener, serverFor } from "./listener.js";
 import { translateLines, writeDown } from "./translate.js";
 import { demoVoice, voiceInRecording } from "./voice.js";
 import { fixCallouts } from "./callouts.js";
@@ -87,7 +88,7 @@ export async function makeSubtitles({ rec, segment, options, pieces, size, bar, 
   });
   let versions;
   try {
-    versions = await hear(files, { workDir, model: config.whisperModel, map, transcribe, read: segments, clean });
+    versions = await withWhisper((listen) => hear(files, { workDir, map, listen, clean }));
   } catch (e) {
     log(`subtitles skipped: whisper failed: ${(e.stderr || e.message).toString().trim().split("\n").slice(-2).join(" ")}`);
     return null;
@@ -104,6 +105,15 @@ export async function makeSubtitles({ rec, segment, options, pieces, size, bar, 
   // the version Whisper was surest of, then the free translator.
   let texts = clips.length ? await writeDown(clips, { map, language: TRANSLATED[mode] ?? null }) : [];
   const byClaude = texts !== null;
+  if (byClaude && !TRANSLATED[mode]) {
+    // The original words: a clear call stays as heard, and a line that sounds like nothing that was heard is not used.
+    texts = texts.map((t, i) => {
+      const v = clips[i].versions;
+      const clear = certain(v);
+      if (clear) return clear.text;
+      return t && v.some((o) => alike(t, o.text) >= 0.45 || alike(t, o.raw) >= 0.45) ? t : null; // unclear: no line
+    });
+  }
   if (!byClaude) {
     const picked = clips.map((c) => {
       const v = best(c.versions, map);
@@ -211,21 +221,6 @@ function louder(pcm) {
     out.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(pcm.readInt16LE(i * 2) * gain))), i * 2);
   }
   return out;
-}
-
-/** Whisper's lines with their times in the speech-only WAV: [{ text, from, to }]. */
-export function segments(out) {
-  return (out?.transcription ?? [])
-    .map((s) => ({ text: String(s.text ?? "").trim(), from: (s.offsets?.from ?? 0) / 1000, to: (s.offsets?.to ?? 0) / 1000, p: sure(s) }))
-    .filter((s) => s.text && s.to >= s.from);
-}
-
-/** How sure Whisper was of a segment: the mean probability of its text tokens (full JSON, -ojf), or null. */
-function sure(seg) {
-  const ps = (Array.isArray(seg.tokens) ? seg.tokens : [])
-    .filter((t) => typeof t.p === "number" && !/^\[_|^<\|/.test(String(t.text ?? "")))
-    .map((t) => t.p);
-  return ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null;
 }
 
 const UNSURE = 0.4; // a one-word line Whisper was less sure of than this is dropped
@@ -484,16 +479,29 @@ function escape(text) {
 
 /** GPU build first (seconds instead of half a minute per highlight); once it fails, the CPU build only. */
 let gpuWhisperBroken = false;
-async function transcribe(args, cwd) {
-  const opts = { cwd, maxBuffer: 32 * 1024 * 1024, timeout: 10 * 60 * 1000 };
-  if (!gpuWhisperBroken && config.whisperGpuExe && fs.existsSync(config.whisperGpuExe)) {
+
+/** Runs work(listen) with Whisper open; listen(file, language, prompt) writes one clip down (see listener.js). */
+async function withWhisper(work) {
+  const tries = [];
+  if (!gpuWhisperBroken && config.whisperGpuExe && fs.existsSync(config.whisperGpuExe)) tries.push({ cli: config.whisperGpuExe, gpu: true });
+  if (config.whisperExe && fs.existsSync(config.whisperExe)) tries.push({ cli: config.whisperExe, gpu: false });
+  let error = new Error("whisper is missing");
+  for (const { cli, gpu } of tries) {
+    const server = serverFor(cli);
+    let whisper = null;
     try {
-      await run(config.whisperGpuExe, args, opts);
-      return;
+      if (!server) throw new Error("no whisper-server next to whisper-cli");
+      whisper = await openListener(server, config.whisperModel);
+      return await work(whisper.ask);
     } catch (e) {
-      gpuWhisperBroken = true;
-      log(`GPU whisper failed, using the CPU build from now on: ${(e.stderr || e.message).toString().trim().split("\n").slice(-1)[0]}`);
+      error = e;
+      if (gpu) {
+        gpuWhisperBroken = true;
+        log(`GPU whisper failed, using the CPU build from now on: ${e.message}`);
+      }
+    } finally {
+      whisper?.close();
     }
   }
-  await run(config.whisperExe, args, opts);
+  throw error;
 }

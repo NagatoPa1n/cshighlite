@@ -24,7 +24,7 @@ For each clip, work out what the player really said:
 - Players say very short calls: a place, a number of enemies, a grenade, a gun, "low", "clear", "nobody", "nice", swearing. They mix Russian and English callouts in one sentence.
 - Think of the sound, not the spelling. All versions are attempts at the same sound; a CS2 call that sounds like them is more likely than an odd ordinary sentence.
 - Only write what the sound supports. Never add information. Keep it as short as what was said.
-- If a version already makes sense in the game, keep it. If no version makes sense and no call sounds like it, use null. A wrong subtitle is worse than none.
+- If a version already makes sense in the game, keep it word for word, in the language it was heard in ("Connector, more mid" stays exactly that). If no version makes sense and no call sounds like it, use null. A wrong subtitle is worse than none.
 - Player names can be called too: ${[...new Set(clips.map((c) => c.name).filter(Boolean))].join(", ") || "-"}.
 - Places on this map, with other ways to say them: ${placeNames(map).join("; ")}.
 - Numbers before a place are enemies there.

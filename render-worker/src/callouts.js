@@ -194,6 +194,7 @@ const MISHEARD = [
   [new RegExp(`${W}(more|one|two|top|last)[ ,]+(?:meat|meet|meets|mead)${E}`, "giu"), "$1 mid"],
   [new RegExp(`${W}(?:конь|коня|кони|кон)[ ,]*(?:нету|нето|это|ето)${E}|${W}кон+ет[оу]${E}`, "giu"), "Кон нету"],
   [new RegExp(`${W}(?:[эеа]дин|один|engine|enjin|edin|adin|odin)[ ,]+(?:бафс|бапс|бабс|баффс|buffs|babs|baps)${E}`, "giu"), "Один Б апс"],
+  [new RegExp(`${W}[эао]дин-?ба[пфб]?с+${E}`, "giu"), "Один Б апс"],
   [new RegExp(`${W}(?:бафс|бапс|бабс)${E}`, "giu"), "Б апс"],
   [new RegExp(`${W}кармол[иыл]${E}`, "giu"), "Кар, молли"],
 ];

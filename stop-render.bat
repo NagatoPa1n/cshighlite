@@ -24,6 +24,7 @@ goto :cs2done
 echo CS2 closed.
 :cs2done
 taskkill /im HLAE.exe /f >nul 2>&1
+taskkill /im whisper-server.exe /f >nul 2>&1
 echo.
 echo Renders now wait on the server until you run start-render.bat.
 pause

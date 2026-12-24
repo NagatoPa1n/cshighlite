@@ -37,53 +37,37 @@ export function alike(a, b) {
 }
 
 /**
- * files: WAV names inside workDir, one per clip. transcribe(args, cwd) runs whisper-cli; read(json) gives its words.
+ * files: WAV names inside workDir, one per clip. listen(file, language, prompt) gives { language, words } for one clip.
  * Returns per clip the different versions heard: [[{ heard: "ru" | "en" | "ru-plain" | "auto", language, text, p, from, to }]].
  */
-export async function hear(files, { workDir, model, map, transcribe, read, clean }) {
-  const versions = files.map(() => []);
-  let worked = 0;
-  let error = null;
-  for (const way of ["ru", "en", "ru-plain", "auto"]) {
-    const lang = way.split("-")[0];
-    const prompt = way === "ru" || way === "en" ? hints(map, lang) : "";
-    const args = ["-m", model, "-l", lang, "-ojf", "-np", "-sns", "-ml", "1", "-sow", ...(prompt ? ["--prompt", prompt] : ["-mc", "0"])];
-    for (const f of files) args.push("-f", f);
-    for (const f of files) fs.rmSync(path.join(workDir, `${f}.json`), { force: true });
-    try {
-      await transcribe(args, workDir);
-      worked++;
-    } catch (e) {
-      error = e;
-      continue;
-    }
-    files.forEach((f, i) => {
-      let out;
-      try {
-        const file = path.join(workDir, `${f}.json`);
-        out = JSON.parse(fs.readFileSync(file, "utf8"));
-        fs.renameSync(file, path.join(workDir, `${f}.${way}.json`)); // kept to look into mistakes later
-      } catch {
-        return;
-      }
-      const words = read(out);
-      const raw = words.map((w) => w.text).join(" ");
-      const text = fixMisheard(clean(words.map((w) => w.text).join(" ").replace(/\s+([.,!?…])/g, "$1")));
-      if (!text || isEcho(text, prompt) || NOISES.test(norm(text))) return;
+export async function hear(files, { workDir, map, listen, clean }) {
+  const all = [];
+  for (const f of files) {
+    const versions = [];
+    const kept = {};
+    for (const way of ["ru", "en", "ru-plain", "auto"]) {
+      const lang = way.split("-")[0];
+      const prompt = way === "ru" || way === "en" ? hints(map, lang) : "";
+      const { language, words } = await listen(path.join(workDir, f), lang, prompt);
+      const raw = words.map((w) => w.text).join(" ").replace(/\s+([.,!?…])/g, "$1");
+      kept[way] = raw;
+      const text = fixMisheard(clean(raw));
+      if (!text || isEcho(text, prompt) || NOISES.test(norm(text))) continue;
       const ps = words.map((w) => w.p).filter((p) => p != null);
-      versions[i].push({
+      versions.push({
         heard: way,
-        language: out?.result?.language || (lang === "auto" ? "" : lang),
+        language: language || (lang === "auto" ? "" : lang),
         raw,
         text,
         p: ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null,
         from: words[0].from,
         to: words[words.length - 1].to,
       });
-    });
+    }
+    fs.writeFileSync(path.join(workDir, `${f}.json`), JSON.stringify(kept, null, 1)); // to look into mistakes later
+    all.push(trusted(versions));
   }
-  if (!worked) throw error ?? new Error("whisper did not run");
-  return versions.map(trusted);
+  return all;
 }
 
 const HINTED = ["ru", "en"];
@@ -94,7 +78,26 @@ const HINTED = ["ru", "en"];
 export function trusted(versions) {
   const plain = versions.filter((v) => !HINTED.includes(v.heard));
   if (plain.length === 0) return [];
-  return versions.filter((v) => !HINTED.includes(v.heard) || plain.some((o) => alike(v.raw, o.raw) >= 0.5 || alike(v.text, o.text) >= 0.5));
+  const same = (v, o) => alike(v.raw, o.raw) >= 0.5 || alike(v.text, o.text) >= 0.5;
+  const kept = versions.filter((v) => !HINTED.includes(v.heard) || plain.some((o) => same(v, o)));
+  // "Поехали." is what Whisper likes to write when it hears nothing clear: one short version that no other pass
+  // comes near is a guess, unless it is a call.
+  return kept.filter((v) => v.text.split(" ").length > 2 || isCall(v.text) || versions.some((o) => o !== v && same(v, o)));
+}
+
+const CALL_WORDS = new Set(("connector con mid top more one two three four five last on in at a b ct t apps ramp short long site car molly flash smoke bomb low push fake clear nobody " +
+  "jungle window palace market kitchen stairs heaven nice shot go " +
+  "кон коннект коннектор мид топ еще один одна два двое три трое четыре последний на в а б бэ би кт апс апсы апсах рамп рампа рампе шорт шорте лонг лонге сайд кар молли молик " +
+  "флеш флешка смок бомба лоу пуш фейк чисто нету нет никого джангл окно окне палас маркет кухня найс шот го").split(" "));
+/** Only words of calls, at least one of them a place, grenade or the like: "Кон нету", "Connector, more mid". */
+export function isCall(text) {
+  const words = norm(text).split(" ").filter(Boolean);
+  return words.length > 0 && words.every((w) => CALL_WORDS.has(w)) && (CALLS_EN.test(text) || CALLS_RU.test(text) || words.some((w) => w.length > 2));
+}
+
+/** A version that needs no thinking about: a whole call, heard clearly. Claude must not "improve" it. */
+export function certain(versions) {
+  return [...versions].filter((v) => isCall(v.text) && (v.p ?? 0) >= 0.6).sort((a, b) => b.p - a.p)[0] ?? null;
 }
 
 const CALLS_RU = /(?<![а-яё])(найс|нету|чисто|один|двое|трое|лоу)(?![а-яё])/i;
