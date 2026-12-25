@@ -66,6 +66,9 @@ export default function RenderPage() {
   }
   if (!render) return <div className="spinner" />;
 
+  // "waited too long" is the render worker's, "expired" the storage's; storage answers in XML are not for players.
+  const failedText = (e: string | null) =>
+    e && /waited too long|request has expired/i.test(e) ? t.render.waitedText : !e || e.includes("<") ? t.render.failedText : e;
   const status = renderStatus(render.status, t);
   const stepIndex = STEPS.findIndex((s) => s === render.status);
 
@@ -102,7 +105,7 @@ export default function RenderPage() {
           ) : render.status === "FAILED" ? (
             <div className="rendering">
               <span className="rendering-title">{t.render.failed}</span>
-              <p className="muted">{render.error ?? t.render.failedText}</p>
+              <p className="muted">{failedText(render.error)}</p>
               <Link href="/matches" className="btn btn-ghost">{t.render.tryAgain}</Link>
             </div>
           ) : (

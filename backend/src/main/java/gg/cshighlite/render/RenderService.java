@@ -42,6 +42,11 @@ import java.util.stream.Collectors;
 public class RenderService {
 
     private static final int MAX_FRAGMOVIE_CLIPS = 10;
+    /**
+     * How long a job may wait for the render PC (it can be off for days): its demo and upload links work this
+     * long. 7 days is the most that signed storage links allow. RenderProgress uses the same number.
+     */
+    private static final Duration LINKS_LAST = Duration.ofDays(7);
 
     private final RenderJobRepository jobs;
     private final HighlightRepository highlights;
@@ -264,7 +269,7 @@ public class RenderService {
         for (Highlight h : list) {
             Match m = h.getMatch();
             segments.add(new Segment(h.getId(), m.getId(),
-                    storage.internalGetUrl(m.getDemoKey(), Duration.ofHours(12)),
+                    storage.internalGetUrl(m.getDemoKey(), LINKS_LAST),
                     m.getMapName(), h.getSteamId(), h.getPlayerName(), slots(h.getVoiceSlots()),
                     h.getRound(), h.getStartTick(), h.getEndTick(),
                     h.getLabel(),
@@ -275,11 +280,11 @@ public class RenderService {
                     voiceLines(m, h, replayCache)));
         }
         RenderJobMessage msg = new RenderJobMessage(job.getId(), kind.name(), title, options, segments,
-                storage.internalPutUrl(videoKey(job.getId()), Duration.ofHours(12)),
-                storage.internalPutUrl(thumbnailKey(job.getId()), Duration.ofHours(12)),
+                storage.internalPutUrl(videoKey(job.getId()), LINKS_LAST),
+                storage.internalPutUrl(thumbnailKey(job.getId()), LINKS_LAST),
                 outro(user, kind, title, list, options),
                 user.getTelegramChatId() != null && telegram.enabled()
-                        ? storage.internalPutUrl(telegramKey(job.getId()), Duration.ofHours(12)) : null);
+                        ? storage.internalPutUrl(telegramKey(job.getId()), LINKS_LAST) : null);
 
         // Send to the workers only once the job is saved.
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

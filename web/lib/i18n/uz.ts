@@ -437,6 +437,7 @@ const uz: Dict = {
     },
     failed: "Render amalga oshmadi",
     failedText: "Video tayyorlanayotganda nimadir xato ketdi.",
+    waitedText: "Bu video navbatda juda uzoq kutib qoldi. Uni qayta yasang.",
     tryAgain: "Match sahifasidan qayta urinish",
     renderingClip: "Klipingiz tayyorlanmoqda…",
     renderingReel: "Highlite Reelʼingiz tayyorlanmoqda…",

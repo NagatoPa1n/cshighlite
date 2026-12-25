@@ -12,6 +12,29 @@ import { addVoice, demoVoice } from "./voice.js";
 import { jobSteps, Progress } from "./progress.js";
 import { applyView, loadDemo, recordHighlight, setupRecording } from "./record.js";
 
+/** Time to record and edit a long reel: a link with less left than this would run out before the upload. */
+const LINK_MARGIN_MS = 30 * 60_000;
+
+/** When a signed storage link stops working (ms), or null when it doesn't say. */
+export function linkEnds(url) {
+  try {
+    const q = new URL(url).searchParams;
+    const m = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/.exec(q.get("X-Amz-Date") ?? "");
+    const seconds = Number(q.get("X-Amz-Expires"));
+    return m && seconds ? Date.UTC(m[1], m[2] - 1, m[3], m[4], m[5], m[6]) + seconds * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Stops before CS2 starts when the finished video couldn't be uploaded any more. The website knows these words. */
+export function checkLinks(job, now = Date.now()) {
+  const ends = linkEnds(job.videoUploadUrl);
+  if (ends !== null && ends - now < LINK_MARGIN_MS) {
+    throw new Error("This video waited too long for the render PC. Render it again.");
+  }
+}
+
 /** Records and edits one job. report(status, progress) is called along the way, every time the percent changes. */
 export async function render(job, report) {
   const clock = { current: null };
@@ -32,6 +55,7 @@ async function make(job, report, clock) {
   // Each piece ends 0.5 s after its last kill (see trimAfterKills).
   const segments = (job.segments ?? []).map((s) => trimAfterKills(s));
   if (segments.length === 0) throw new Error("Job has no segments");
+  checkLinks(job);
   const video = videoSettings(job.options);
   log(`job ${job.jobId}: ${job.kind} "${job.title ?? ""}" with ${segments.length} segment(s), ${video.label}`);
 
@@ -173,7 +197,11 @@ async function upload(url, file, contentType) {
   }
   const body = fs.readFileSync(file);
   const res = await fetch(url, { method: "PUT", body, headers: { "Content-Type": contentType } });
-  if (!res.ok) throw new Error(`Upload of ${path.basename(file)} failed: HTTP ${res.status} ${await res.text()}`);
+  if (!res.ok) {
+    const answer = await res.text();
+    log(`upload answer: ${answer.slice(0, 600)}`); // the storage's XML is for this window, not for players
+    throw new Error(`Upload of ${path.basename(file)} failed: HTTP ${res.status} ${/<Message>([^<]*)/.exec(answer)?.[1] ?? ""}`.trim());
+  }
   log(`uploaded ${path.basename(file)} (${(body.length / 1e6).toFixed(1)} MB)`);
 }
 

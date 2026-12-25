@@ -31,7 +31,7 @@ public class RenderProgress {
     /** The worker reports every percent; Telegram allows about one change per second in a chat. */
     private static final long EVERY_MS = 3_000;
     /** The upload links of a job last this long: older unfinished jobs are lost, not waiting. */
-    private static final String ALIVE = "j.created_at > now() - interval '12 hours'";
+    private static final String ALIVE = "j.created_at > now() - interval '7 days'";
     private static final Pattern RETRY_AFTER = Pattern.compile("retry after (\\d+)");
 
     private final AppProperties props;

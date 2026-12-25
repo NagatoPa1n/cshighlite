@@ -438,6 +438,7 @@ const en = {
     },
     failed: "This render failed",
     failedText: "Something went wrong while making the video.",
+    waitedText: "This video waited too long for our render PC. Please render it again.",
     tryAgain: "Try again from the match page",
     renderingClip: "Rendering your clip…",
     renderingReel: "Rendering your Highlite Reel…",
