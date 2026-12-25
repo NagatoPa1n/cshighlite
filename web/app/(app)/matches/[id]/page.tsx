@@ -8,7 +8,7 @@ import RenderOptionsForm, { DEFAULT_CLIP_STYLE_OPTIONS } from "@/components/Rend
 import StatusBadge from "@/components/StatusBadge";
 import { api } from "@/lib/api";
 import { friendlyMatchError, isDownloadsApiBlocked, MATCH_IN_PROGRESS, matchStatus, mapLabel, timeAgo } from "@/lib/format";
-import { addToFragmovie } from "@/lib/fragmovie";
+import { addToFragmovie, loadFragmovie } from "@/lib/fragmovie";
 import { rememberOptions } from "@/lib/renderOptions";
 import { useI18n } from "@/lib/i18n";
 import type { Highlight, Match, RenderOptions } from "@/lib/types";
@@ -87,6 +87,12 @@ export default function MatchRoomPage() {
 
   function toFragmovie() {
     const added = addToFragmovie(chosen);
+    const inReel = new Set(loadFragmovie().map((h) => h.id));
+    if (chosen.every((h) => inReel.has(h.id))) {
+      router.push("/fragmovie");
+      return;
+    }
+    // The reel is full: stay here and say so, with a link to it.
     setNotice(added === chosen.length ? t.room.added(added) : t.room.addedSome(added));
     setSelected(new Set());
   }
