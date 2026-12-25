@@ -19,11 +19,13 @@ public class RabbitConfig {
     public static final String PARSE_RESULTS = "parse.results";
     public static final String RENDER_JOBS = "render.jobs";
     public static final String RENDER_EVENTS = "render.events";
+    public static final String RENDER_LINKS = "render.links";
 
     @Bean Queue parseJobs() { return new Queue(PARSE_JOBS, true); }
     @Bean Queue parseResults() { return new Queue(PARSE_RESULTS, true); }
     @Bean Queue renderJobs() { return new Queue(RENDER_JOBS, true); }
     @Bean Queue renderEvents() { return new Queue(RENDER_EVENTS, true); }
+    @Bean Queue renderLinks() { return new Queue(RENDER_LINKS, true); }
 
     @Bean
     MessageConverter jsonMessageConverter(ObjectMapper objectMapper) {

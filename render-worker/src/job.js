@@ -6,48 +6,29 @@ import { config, videoSettings } from "./config.js";
 import { Cs2 } from "./cs2.js";
 import { getDemo } from "./demo.js";
 import { INTRO_SECONDS, introPicture, recordFps } from "./cinematic.js";
-import { endScreen, finish, imageClip, prepareSegment, telegramCopy, thumbnail, videoSize } from "./edit.js";
+import { cleanUp, deliver, readyLinks } from "./deliver.js";
+import { endScreen, finish, imageClip, prepareSegment, thumbnail, videoSize } from "./edit.js";
 import { log } from "./log.js";
 import { addVoice, demoVoice } from "./voice.js";
 import { jobSteps, Progress } from "./progress.js";
 import { applyView, loadDemo, recordHighlight, setupRecording } from "./record.js";
 
-/** Time to record and edit a long reel: a link with less left than this would run out before the upload. */
-const LINK_MARGIN_MS = 30 * 60_000;
-
-/** When a signed storage link stops working (ms), or null when it doesn't say. */
-export function linkEnds(url) {
-  try {
-    const q = new URL(url).searchParams;
-    const m = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/.exec(q.get("X-Amz-Date") ?? "");
-    const seconds = Number(q.get("X-Amz-Expires"));
-    return m && seconds ? Date.UTC(m[1], m[2] - 1, m[3], m[4], m[5], m[6]) + seconds * 1000 : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Stops before CS2 starts when the finished video couldn't be uploaded any more. The website knows these words. */
-export function checkLinks(job, now = Date.now()) {
-  const ends = linkEnds(job.videoUploadUrl);
-  if (ends !== null && ends - now < LINK_MARGIN_MS) {
-    throw new Error("This video waited too long for the render PC. Render it again.");
-  }
-}
-
-/** Records and edits one job. report(status, progress) is called along the way, every time the percent changes. */
-export async function render(job, report) {
+/**
+ * Records and edits one job. report(status, progress) is called along the way, every time the percent changes;
+ * askLinks(jobId) gets new storage links from the backend (null = no answer).
+ */
+export async function render(job, report, askLinks = async () => null) {
   const clock = { current: null };
   let ok = false;
   try {
-    await make(job, report, clock);
+    await make(job, report, clock, askLinks);
     ok = true;
   } finally {
     clock.current?.stop(ok); // before DONE or FAILED is reported, so no late percent follows it
   }
 }
 
-async function make(job, report, clock) {
+async function make(job, report, clock, askLinks) {
   const workDir = path.join(config.workDir, "jobs", job.jobId);
   fs.mkdirSync(workDir, { recursive: true });
   // Kept so the job can be re-run with `npm run replay` while debugging.
@@ -55,7 +36,7 @@ async function make(job, report, clock) {
   // Each piece ends 0.5 s after its last kill (see trimAfterKills).
   const segments = (job.segments ?? []).map((s) => trimAfterKills(s));
   if (segments.length === 0) throw new Error("Job has no segments");
-  checkLinks(job);
+  await readyLinks(job, askLinks);
   const video = videoSettings(job.options);
   log(`job ${job.jobId}: ${job.kind} "${job.title ?? ""}" with ${segments.length} segment(s), ${video.label}`);
 
@@ -167,41 +148,9 @@ async function make(job, report, clock) {
     }
   }
   const final = await finish(parts, job.options, path.join(workDir, "final.mp4"), workDir, video);
-  const thumb = await thumbnail(final, path.join(workDir, "thumbnail.jpg"));
+  await thumbnail(final, path.join(workDir, "thumbnail.jpg"));
 
   progress.next(); // upload
-  await upload(job.videoUploadUrl, final, "video/mp4");
-  await upload(job.thumbnailUploadUrl, thumb, "image/jpeg");
-  // A copy small enough for the Telegram bot to send in chat (the bot falls back to a link without it).
-  if (job.telegramUploadUrl) {
-    try {
-      const small = await telegramCopy(final, path.join(workDir, "telegram.mp4"));
-      await upload(job.telegramUploadUrl, small, "video/mp4");
-    } catch (e) {
-      log(`Telegram copy skipped: ${e.message}`);
-    }
-  }
-
-  // Keep the console log and final video of the last jobs for checking; drop the big recordings.
-  for (const entry of fs.readdirSync(workDir)) {
-    if (entry.startsWith("seg-") || entry.startsWith("part-") || entry.startsWith("beat-") || entry === "joined.mp4" || entry === "telegram.mp4") {
-      fs.rmSync(path.join(workDir, entry), { recursive: true, force: true });
-    }
-  }
+  await deliver(job, workDir, askLinks);
+  cleanUp(workDir);
 }
-
-async function upload(url, file, contentType) {
-  if (!url) {
-    log(`no upload URL, keeping ${file}`);
-    return;
-  }
-  const body = fs.readFileSync(file);
-  const res = await fetch(url, { method: "PUT", body, headers: { "Content-Type": contentType } });
-  if (!res.ok) {
-    const answer = await res.text();
-    log(`upload answer: ${answer.slice(0, 600)}`); // the storage's XML is for this window, not for players
-    throw new Error(`Upload of ${path.basename(file)} failed: HTTP ${res.status} ${/<Message>([^<]*)/.exec(answer)?.[1] ?? ""}`.trim());
-  }
-  log(`uploaded ${path.basename(file)} (${(body.length / 1e6).toFixed(1)} MB)`);
-}
-

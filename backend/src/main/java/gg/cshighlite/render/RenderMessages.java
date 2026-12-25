@@ -3,12 +3,14 @@ package gg.cshighlite.render;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
  * JSON contract with the Windows render workers (CS2 + HLAE + FFmpeg).
  * render.jobs   : backend -> worker (RenderJobMessage)
  * render.events : worker  -> backend (RenderEvent), sent several times per job
+ * render.links  : worker  -> backend (LinksRequest), answered with RenderLinks
  */
 public final class RenderMessages {
 
@@ -62,4 +64,11 @@ public final class RenderMessages {
 
     /** status: RECORDING, ENCODING, DONE or FAILED; progress 0-100. */
     public record RenderEvent(UUID jobId, String status, int progress, String error) {}
+
+    /** The worker's links ran out (the job waited long, or a finished video couldn't be uploaded): new ones, please. */
+    public record LinksRequest(UUID jobId) {}
+
+    /** gone: the job doesn't exist or the player deleted it. The links are null then, and when they couldn't be made. */
+    public record RenderLinks(boolean gone, String status, String videoUploadUrl, String thumbnailUploadUrl,
+                              String telegramUploadUrl, Map<Long, String> demoUrls) {}
 }

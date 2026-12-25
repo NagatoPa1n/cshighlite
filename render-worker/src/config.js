@@ -41,7 +41,7 @@ export const config = {
   translateModel: env("TRANSLATE_MODEL", "claude-haiku-5-5"),
 };
 
-export const QUEUES = { jobs: "render.jobs", events: "render.events" };
+export const QUEUES = { jobs: "render.jobs", events: "render.events", links: "render.links" };
 
 /** Quality choices on the website: landscape size of the recording and the final video. */
 const QUALITIES = { hd: [1280, 720], fhd: [1920, 1080], "2k": [2560, 1440] };

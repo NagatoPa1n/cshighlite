@@ -11,7 +11,9 @@ import gg.cshighlite.match.Match;
 import gg.cshighlite.match.MatchImportService;
 import gg.cshighlite.match.MatchRepository;
 import gg.cshighlite.render.RenderMessages.RenderEvent;
+import gg.cshighlite.render.RenderMessages.LinksRequest;
 import gg.cshighlite.render.RenderMessages.Outro;
+import gg.cshighlite.render.RenderMessages.RenderLinks;
 import gg.cshighlite.render.RenderMessages.RenderJobMessage;
 import gg.cshighlite.render.RenderMessages.Segment;
 import gg.cshighlite.render.RenderMessages.VoiceLine;
@@ -156,6 +158,7 @@ public class RenderService {
         job.setUpdatedAt(Instant.now());
         if (status == RenderJob.Status.DONE) {
             job.setProgress(100);
+            job.setError(null); // a finished video whose upload failed first can still arrive later
             job.setVideoKey(videoKey(job.getId()));
             job.setThumbnailKey(thumbnailKey(job.getId()));
         }
@@ -178,6 +181,29 @@ public class RenderService {
         payload.put("progress", job.getProgress());
         if (job.getError() != null) payload.put("error", job.getError());
         sse.publish(job.getId(), payload, finished);
+    }
+
+    /** New storage links for a job, for a render worker whose links ran out. Never throws: that would ask again forever. */
+    @RabbitListener(queues = RabbitConfig.RENDER_LINKS)
+    @Transactional(readOnly = true)
+    public RenderLinks onLinksRequest(LinksRequest req) {
+        try {
+            RenderJob job = req.jobId() == null ? null : jobs.findById(req.jobId()).orElse(null);
+            if (job == null || job.getDeletedAt() != null) return new RenderLinks(true, null, null, null, null, null);
+            Map<Long, String> demos = new HashMap<>();
+            for (Highlight h : highlights.findAllById(job.highlightIdList())) {
+                Match m = h.getMatch();
+                if (m.getDemoKey() != null) demos.put(m.getId(), storage.internalGetUrl(m.getDemoKey(), LINKS_LAST));
+            }
+            return new RenderLinks(false, job.getStatus().name(),
+                    storage.internalPutUrl(videoKey(job.getId()), LINKS_LAST),
+                    storage.internalPutUrl(thumbnailKey(job.getId()), LINKS_LAST),
+                    job.getUser().getTelegramChatId() != null && telegram.enabled()
+                            ? storage.internalPutUrl(telegramKey(job.getId()), LINKS_LAST) : null, demos);
+        } catch (RuntimeException e) {
+            log.warn("New links for render {} failed: {}", req.jobId(), e.getMessage());
+            return new RenderLinks(false, null, null, null, null, null);
+        }
     }
 
     public String videoUrl(RenderJob job) {
