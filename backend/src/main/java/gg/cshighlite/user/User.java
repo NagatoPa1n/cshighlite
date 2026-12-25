@@ -92,6 +92,10 @@ public class User {
     @Column(name = "telegram_lang")
     private String telegramLang;
 
+    /** Whether the bot tells this player about their best moments after a match (/alerts turns it on and off). */
+    @Column(name = "telegram_highlights", nullable = false)
+    private boolean telegramHighlights = true;
+
     @Column(name = "telegram_linked_at")
     private Instant telegramLinkedAt;
 }

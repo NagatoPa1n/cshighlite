@@ -3,6 +3,10 @@ package gg.cshighlite.telegram;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import gg.cshighlite.config.AppProperties;
+import gg.cshighlite.highlight.Highlight;
+import gg.cshighlite.highlight.HighlightRepository;
+import gg.cshighlite.match.Match;
+import gg.cshighlite.match.MatchRepository;
 import gg.cshighlite.render.RenderJob;
 import gg.cshighlite.render.RenderJobRepository;
 import gg.cshighlite.render.RenderService;
@@ -22,6 +26,7 @@ import javax.crypto.spec.SecretKeySpec;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
@@ -29,7 +34,8 @@ import java.util.concurrent.Executors;
 
 /**
  * @CSHighliteBot: links a player's Telegram chat to their CSHighlite account (a /start link from the
- * site, or opening the Mini App while signed in), and sends each finished video to that chat.
+ * site, or opening the Mini App while signed in), sends each finished video to that chat, and tells
+ * the player about their best moments once a match has been read.
  */
 @Slf4j
 @Service
@@ -37,11 +43,17 @@ public class TelegramService {
 
     /** Telegram bots may upload at most 50 MB; the render worker makes a copy under this. */
     static final long MAX_VIDEO_BYTES = 49L * 1024 * 1024;
+    /** Best moments are only news for a while: importing a player's older matches sends nothing. */
+    static final Duration NEWS = Duration.ofHours(48);
+    /** Moments listed in one message; the rest is a number. */
+    private static final int LISTED = 3;
 
     private final AppProperties props;
     private final TelegramClient bot;
     private final UserRepository users;
     private final RenderJobRepository jobs;
+    private final MatchRepository matches;
+    private final HighlightRepository highlights;
     private final StorageService storage;
     private final TransactionTemplate tx;
     private final ObjectMapper json;
@@ -53,11 +65,13 @@ public class TelegramService {
     });
 
     public TelegramService(AppProperties props, TelegramClient bot, UserRepository users, RenderJobRepository jobs,
-                           StorageService storage, PlatformTransactionManager txm, ObjectMapper json, JdbcTemplate db) {
+                           MatchRepository matches, HighlightRepository highlights, StorageService storage, PlatformTransactionManager txm, ObjectMapper json, JdbcTemplate db) {
         this.props = props;
         this.bot = bot;
         this.users = users;
         this.jobs = jobs;
+        this.matches = matches;
+        this.highlights = highlights;
         this.storage = storage;
         this.tx = new TransactionTemplate(txm);
         this.json = json;
@@ -94,6 +108,7 @@ public class TelegramService {
                 Texts t = Texts.of(lang);
                 Map<String, Object> commands = TelegramClient.body("commands", List.of(
                         Map.of("command", "start", "description", t.cmdStart),
+                        Map.of("command", "alerts", "description", t.cmdAlerts),
                         Map.of("command", "help", "description", t.cmdHelp)));
                 if (!lang.equals("en")) commands.put("language_code", lang);
                 bot.call("setMyCommands", commands);
@@ -252,6 +267,10 @@ public class TelegramService {
                 return;
             }
             Optional<User> me = users.findByTelegramChatId(chatId);
+            if (me.isPresent() && text.startsWith("/alerts")) {
+                send(chatId, toggleHighlights(me.get().getId()) ? t.alertsOn : t.alertsOff, openButton(t.openApp, "/matches"));
+                return;
+            }
             send(chatId, me.isPresent() ? t.help : t.helpNotLinked, openButton(t.openApp, "/matches"));
         } catch (RuntimeException e) {
             log.warn("Telegram reply failed: {}", e.getMessage());
@@ -265,6 +284,74 @@ public class TelegramService {
     private void send(long chatId, String text, Map<String, Object> markup) {
         bot.call("sendMessage", TelegramClient.body("chat_id", chatId, "text", text, "reply_markup", markup,
                 "link_preview_options", Map.of("is_disabled", true)));
+    }
+
+    /* ---------- best moments of a match ---------- */
+
+    private boolean toggleHighlights(long userId) {
+        return Boolean.TRUE.equals(tx.execute(s -> {
+            User u = users.findById(userId).orElseThrow();
+            u.setTelegramHighlights(!u.isTelegramHighlights());
+            return users.save(u).isTelegramHighlights();
+        }));
+    }
+
+    /** After a match's highlights are saved: tell its players about their own, in the background. */
+    public void sendHighlightsLater(Long matchId) {
+        if (!enabled()) return;
+        sender.submit(() -> {
+            try {
+                sendHighlights(matchId);
+            } catch (RuntimeException e) {
+                log.warn("Telegram: could not send the highlights of match {}: {}", matchId, e.getMessage());
+            }
+        });
+    }
+
+    private record Moment(long id, int round, String label, boolean ace) {}
+
+    private record News(long userId, long chatId, String lang, String map, List<Moment> moments) {}
+
+    void sendHighlights(Long matchId) {
+        List<News> news = tx.execute(s -> {
+            Match match = matches.findById(matchId).orElse(null);
+            if (match == null || match.getStatus() != Match.Status.READY) return List.<News>of();
+            Instant played = match.getFinishedAt() == null ? match.getCreatedAt() : match.getFinishedAt();
+            if (played.isBefore(Instant.now().minus(NEWS))) return List.<News>of();
+            List<News> out = new ArrayList<>();
+            for (User u : match.getUsers()) {
+                if (u.getTelegramChatId() == null || u.getSteamId() == null || !u.isTelegramHighlights()) continue;
+                List<Moment> own = highlights.findByMatchIdAndSteamIdOrderByScoreDesc(matchId, u.getSteamId()).stream()
+                        .filter(h -> h.getType() != Highlight.Type.CUSTOM) // cut by the player, not found by us
+                        .map(h -> new Moment(h.getId(), h.getRound(), h.getLabel(), h.getType() == Highlight.Type.ACE))
+                        .toList();
+                if (!own.isEmpty()) out.add(new News(u.getId(), u.getTelegramChatId(), u.getTelegramLang(), mapName(match.getMapName()), own));
+            }
+            return out;
+        });
+        for (News n : news) {
+            // Noted first, so a match that is read twice at the same time still gives one message.
+            if (db.update("INSERT INTO highlight_notices (user_id, match_id) VALUES (?, ?) ON CONFLICT DO NOTHING", n.userId(), matchId) == 0) continue;
+            Texts t = Texts.of(n.lang());
+            Moment best = n.moments().get(0);
+            StringBuilder text = new StringBuilder(best.ace() ? t.gotAce(n.map()) : t.gotMoment(best.label(), n.map())).append("\n");
+            n.moments().stream().limit(LISTED).forEach(m -> text.append("\n• ").append(t.moment(m.round(), m.label())));
+            if (n.moments().size() > LISTED) text.append("\n").append(t.more(n.moments().size() - LISTED));
+            try {
+                send(n.chatId(), text.toString(), openButton(t.makeVideo, "/matches/" + matchId + "?pick=" + best.id()));
+                log.info("Telegram: told user {} about {} moments of match {}", n.userId(), n.moments().size(), matchId);
+            } catch (RuntimeException e) {
+                db.update("DELETE FROM highlight_notices WHERE user_id = ? AND match_id = ?", n.userId(), matchId);
+                log.warn("Telegram: could not tell user {} about match {}: {}", n.userId(), matchId, e.getMessage());
+            }
+        }
+    }
+
+    /** "de_mirage" -> "Mirage", "de_dust2" -> "Dust2"; empty when the map isn't known. */
+    static String mapName(String map) {
+        if (map == null || map.isBlank()) return "";
+        String s = map.trim().replaceFirst("^(de|cs|ar)_", "");
+        return s.isEmpty() ? "" : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
     /* ---------- finished videos ---------- */

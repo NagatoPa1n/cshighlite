@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import HighlightCard from "@/components/HighlightCard";
 import RenderOptionsForm, { DEFAULT_CLIP_STYLE_OPTIONS } from "@/components/RenderOptionsForm";
 import StatusBadge from "@/components/StatusBadge";
@@ -47,11 +47,18 @@ export default function MatchRoomPage() {
   }, [inProgress, loadMatch]);
 
   const ready = match?.status === "READY";
+  const picked = useRef(false);
   useEffect(() => {
     if (!ready) return;
     setHighlights(null);
     setSelected(new Set());
-    api.matchHighlights(id, mine).then(setHighlights).catch((e) => setError(e.message));
+    api.matchHighlights(id, mine).then((list) => {
+      setHighlights(list);
+      // From the Telegram message ("?pick=<highlight>"): that moment starts out selected, once.
+      const pick = Number(new URLSearchParams(window.location.search).get("pick"));
+      if (!picked.current && list.some((h) => h.id === pick)) setSelected(new Set([pick]));
+      picked.current = true;
+    }).catch((e) => setError(e.message));
   }, [id, mine, ready]);
 
   function toggle(hid: number) {

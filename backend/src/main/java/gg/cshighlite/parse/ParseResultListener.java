@@ -8,11 +8,14 @@ import gg.cshighlite.match.Match;
 import gg.cshighlite.match.MatchRepository;
 import gg.cshighlite.parse.ParseMessages.ParseResultMessage;
 import gg.cshighlite.replay.ReplayStore;
+import gg.cshighlite.telegram.TelegramService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -29,6 +32,7 @@ public class ParseResultListener {
     private final HighlightRepository highlights;
     private final HighlightDetector detector;
     private final ReplayStore replays;
+    private final TelegramService telegram;
 
     @RabbitListener(queues = RabbitConfig.PARSE_RESULTS)
     @Transactional
@@ -80,6 +84,14 @@ public class ParseResultListener {
         match.setStatus(Match.Status.READY);
         match.setError(null);
         log.info("Match {}: {} highlights", match.getFaceitMatchId(), found.size());
+        // "You got an ACE": to the players' Telegram chats, once the highlights are saved (runs in the background).
+        Long matchId = match.getId();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                telegram.sendHighlightsLater(matchId);
+            }
+        });
     }
 
     private static String key(Highlight h) {

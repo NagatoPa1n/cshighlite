@@ -4,19 +4,26 @@ package gg.cshighlite.telegram;
 final class Texts {
 
     final String cmdStart, cmdHelp, description, shortDescription, welcome, help, helpNotLinked, openApp,
-            makeAnother, watch;
-    private final String linked, welcomeBack, videoReady, videoReadyLink;
+            makeAnother, watch, cmdAlerts, alertsOn, alertsOff, makeVideo;
+    private final String linked, welcomeBack, videoReady, videoReadyLink, gotAce, gotAceMap, gotMoment, gotMomentMap, moment, more;
 
     private Texts(String[] s) {
         cmdStart = s[0]; cmdHelp = s[1]; description = s[2]; shortDescription = s[3]; welcome = s[4];
         help = s[5]; helpNotLinked = s[6]; openApp = s[7]; makeAnother = s[8]; watch = s[9];
         linked = s[10]; welcomeBack = s[11]; videoReady = s[12]; videoReadyLink = s[13];
+        cmdAlerts = s[14]; alertsOn = s[15]; alertsOff = s[16]; makeVideo = s[17];
+        gotAce = s[18]; gotAceMap = s[19]; gotMoment = s[20]; gotMomentMap = s[21]; moment = s[22]; more = s[23];
     }
 
     String linked(String nickname) { return linked.replace("{nick}", nickname); }
     String welcomeBack(String nickname) { return welcomeBack.replace("{nick}", nickname); }
     String videoReady(String title) { return videoReady.replace("{title}", title); }
     String videoReadyLink(String title) { return videoReadyLink.replace("{title}", title); }
+    /** map: "Mirage", or empty when it isn't known. */
+    String gotAce(String map) { return map.isEmpty() ? gotAce : gotAceMap.replace("{map}", map); }
+    String gotMoment(String label, String map) { return (map.isEmpty() ? gotMoment : gotMomentMap.replace("{map}", map)).replace("{label}", label); }
+    String moment(int round, String label) { return moment.replace("{round}", String.valueOf(round)).replace("{label}", label); }
+    String more(int count) { return more.replace("{n}", String.valueOf(count)); }
 
     /** uz, ru or en from Telegram's language_code (Uzbek when unknown). */
     static String lang(String code) {
@@ -55,6 +62,16 @@ final class Texts {
             "Qaytganingiz bilan, {nick}! 👋 Videolaringiz shu chatga keladi 📩",
             "🔥 {title}\n\nVideongiz tayyor! Do'stlaringizga yuboring yoki Instagram'ga joylang.\n\ncshighlite.uz",
             "🔥 {title}\n\nVideongiz tayyor! Ko'rish va yuklab olish uchun tugmani bosing.",
+            "Eng zo'r lahzalar xabari: yoqish / o'chirish",
+            "🔔 Yoqildi. O'yiningiz tayyor bo'lganda eng zo'r lahzalaringizni shu yerga yozaman.",
+            "🔕 O'chirildi. Lahzalar haqida yozmayman, tayyor videolar esa kelaveradi. Qayta yoqish: /alerts",
+            "🎬 Video yasash",
+            "🔥 ACE qildingiz!",
+            "🔥 ACE qildingiz! ({map})",
+            "⚡ Zo'r lahza: {label}",
+            "⚡ Zo'r lahza: {label} ({map})",
+            "{round}-raund: {label}",
+            "va yana {n} ta lahza",
     });
 
     private static final Texts RU = new Texts(new String[]{
@@ -77,6 +94,16 @@ final class Texts {
             "С возвращением, {nick}! 👋 Ваши видео приходят в этот чат 📩",
             "🔥 {title}\n\nВаше видео готово! Отправьте друзьям или выложите в Instagram.\n\ncshighlite.uz",
             "🔥 {title}\n\nВаше видео готово! Нажмите кнопку, чтобы посмотреть и скачать.",
+            "Сообщения о лучших моментах: вкл / выкл",
+            "🔔 Включено. Когда матч будет готов, напишу сюда о ваших лучших моментах.",
+            "🔕 Выключено. О моментах писать не буду, а готовые видео будут приходить. Включить снова: /alerts",
+            "🎬 Сделать видео",
+            "🔥 Вы сделали ACE!",
+            "🔥 Вы сделали ACE! ({map})",
+            "⚡ Отличный момент: {label}",
+            "⚡ Отличный момент: {label} ({map})",
+            "Раунд {round}: {label}",
+            "и ещё моментов: {n}",
     });
 
     private static final Texts EN = new Texts(new String[]{
@@ -99,5 +126,15 @@ final class Texts {
             "Welcome back, {nick}! 👋 Your videos come to this chat 📩",
             "🔥 {title}\n\nYour video is ready! Send it to friends or post it on Instagram.\n\ncshighlite.uz",
             "🔥 {title}\n\nYour video is ready! Tap the button to watch and download it.",
+            "Best moment messages: on / off",
+            "🔔 On. When your match is ready, I'll tell you about your best moments here.",
+            "🔕 Off. No messages about moments; finished videos still come. Turn on again: /alerts",
+            "🎬 Make a video",
+            "🔥 You got an ACE!",
+            "🔥 You got an ACE! ({map})",
+            "⚡ Great moment: {label}",
+            "⚡ Great moment: {label} ({map})",
+            "Round {round}: {label}",
+            "and {n} more",
     });
 }
