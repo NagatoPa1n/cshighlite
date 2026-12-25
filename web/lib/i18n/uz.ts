@@ -123,6 +123,12 @@ const uz: Dict = {
   },
   shell: {
     notifications: "Bildirishnomalar",
+    notifNew: (n) => `${n} ta yangi`,
+    notifAce: "ACE qildingiz!",
+    notifMoment: (label) => `Zoʻr lahza: ${label}`,
+    notifRound: (n) => `${n}-raund`,
+    notifMore: (n) => `yana ${n} ta`,
+    notifEmpty: "Hozircha boʻsh. Oʻyiningizda ACE yoki boshqa zoʻr lahza topsak, shu yerda chiqadi.",
     cantLoad: "Akkauntingizni yuklab boʻlmadi",
     autoImportOn: "Avto-import yoqilgan",
     autoImportOff: "Avto-import oʻchirilgan",

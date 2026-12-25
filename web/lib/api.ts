@@ -1,7 +1,7 @@
 import en from "./i18n/en";
 import ru from "./i18n/ru";
 import uz from "./i18n/uz";
-import type { AdminPaymentOrder, AdminStats, CutRequest, Highlight, Match, Me, PaymentConfig, PaymentOrder, Render, RenderOptions, Replay, TelegramLink } from "./types";
+import type { AdminPaymentOrder, AdminStats, CutRequest, Highlight, Match, Me, Notification, PaymentConfig, PaymentOrder, Render, RenderOptions, Replay, TelegramLink } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -151,6 +151,9 @@ export const api = {
   /** The user's Click payment still being checked, or undefined. */
   waitingOrder: () => request<PaymentOrder | undefined>("/payments/orders/waiting"),
   adminPayments: () => request<AdminPaymentOrder[]>("/admin/payments"),
+  /** The bell: the player's newest notifications, newest first. */
+  notifications: () => request<Notification[]>("/notifications"),
+  notificationsSeen: (upTo: number) => request<void>("/notifications/seen", { method: "POST", json: { upTo } }),
   telegramLink: () => request<TelegramLink>("/telegram/link"),
   /** Inside the Telegram Mini App: connects this account to the Telegram user who opened it (signed by Telegram). */
   telegramMiniApp: (initData: string) => request<TelegramLink>("/telegram/miniapp", { method: "POST", json: { initData } }),

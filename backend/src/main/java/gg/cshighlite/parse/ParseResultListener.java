@@ -8,6 +8,7 @@ import gg.cshighlite.match.Match;
 import gg.cshighlite.match.MatchRepository;
 import gg.cshighlite.parse.ParseMessages.ParseResultMessage;
 import gg.cshighlite.replay.ReplayStore;
+import gg.cshighlite.notification.NotificationService;
 import gg.cshighlite.telegram.TelegramService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +34,7 @@ public class ParseResultListener {
     private final HighlightDetector detector;
     private final ReplayStore replays;
     private final TelegramService telegram;
+    private final NotificationService notifications;
 
     @RabbitListener(queues = RabbitConfig.PARSE_RESULTS)
     @Transactional
@@ -84,12 +86,13 @@ public class ParseResultListener {
         match.setStatus(Match.Status.READY);
         match.setError(null);
         log.info("Match {}: {} highlights", match.getFaceitMatchId(), found.size());
-        // "You got an ACE": to the players' Telegram chats, once the highlights are saved (runs in the background).
+        // "You got an ACE": the bell on the site and the players' Telegram chats, once the highlights are saved.
         Long matchId = match.getId();
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                telegram.sendHighlightsLater(matchId);
+                notifications.momentsFound(matchId);
+                telegram.sendHighlightsLater(matchId); // in the background
             }
         });
     }

@@ -190,6 +190,20 @@ export interface AdminPaymentOrder {
 }
 
 /** The owner's website numbers (/admin/stats). */
+/** GET /api/notifications: a match with best moments. highlightId, label and round are the best one of `moments`. */
+export interface Notification {
+  id: number;
+  matchId: number;
+  mapName: string | null;
+  highlightId: number;
+  label: string;
+  round: number;
+  ace: boolean;
+  moments: number;
+  unread: boolean;
+  createdAt: string;
+}
+
 /** GET /api/telegram/link: whether the bot is set up and this account gets its videos there. */
 export interface TelegramLink {
   enabled: boolean;

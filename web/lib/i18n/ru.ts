@@ -125,6 +125,12 @@ const ru: Dict = {
   },
   shell: {
     notifications: "Уведомления",
+    notifNew: (n) => `новых: ${n}`,
+    notifAce: "Вы сделали ACE!",
+    notifMoment: (label) => `Отличный момент: ${label}`,
+    notifRound: (n) => `Раунд ${n}`,
+    notifMore: (n) => `ещё ${n}`,
+    notifEmpty: "Пока пусто. Когда найдём в вашем матче ACE или другой отличный момент, он появится здесь.",
     cantLoad: "Не удалось загрузить аккаунт",
     autoImportOn: "Автоимпорт включён",
     autoImportOff: "Автоимпорт выключен",

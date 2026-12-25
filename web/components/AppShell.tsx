@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { longDate, timeAgo } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
@@ -10,6 +10,7 @@ import { useSlidePill, useSlidePillsIn } from "@/lib/useSlidePill";
 import type { Me, TelegramLink } from "@/lib/types";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { LogoMark } from "./Logo";
+import { BellButton, BellIcon, NotificationsSheet, useNotifications } from "./Notifications";
 import ThemeSwitcher from "./ThemeSwitcher";
 import { TG_INIT_EVENT, telegramInitData } from "./TelegramMiniApp";
 
@@ -49,6 +50,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
+  const closeBell = useCallback(() => setBellOpen(false), []);
+  const notifications = useNotifications(Boolean(me));
   const sideRef = useRef<HTMLElement>(null);
   const tabRef = useRef<HTMLElement>(null);
   useSlidePill(sideRef, ".side-link.active", Boolean(me));
@@ -58,8 +62,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   useSlidePillsIn(mainRef, ".segmented, .chips, .rp-speeds", "button.on", Boolean(me));
   useTelegramMiniAppLink(Boolean(me));
 
-  // Close the account sheet when the page changes.
-  useEffect(() => setAccountOpen(false), [pathname]);
+  // Close the account sheet and the notifications when the page changes.
+  useEffect(() => {
+    setAccountOpen(false);
+    setBellOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     api.me().then(setMe).catch((e) => {
@@ -162,13 +169,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <div className="user">
               <ThemeSwitcher />
               <LanguageSwitcher />
-              <button type="button" className="bell" disabled title={`${t.shell.notifications} · ${t.common.soon}`} aria-label={`${t.shell.notifications} · ${t.common.soon}`}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 003.4 0" />
-                </svg>
-              </button>
+              <BellButton state={notifications} open={bellOpen} onClick={() => { setAccountOpen(false); setBellOpen((v) => !v); }} />
               <button type="button" className="user-chip" aria-expanded={accountOpen} aria-controls="account-sheet"
-                      onClick={() => setAccountOpen((v) => !v)}>
+                      onClick={() => { setBellOpen(false); setAccountOpen((v) => !v); }}>
                 {avatar}
                 <span className="user-name">{me.nickname}</span>
                 {me.plan === "PRO" && <span className="plan">PRO</span>}
@@ -196,11 +199,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           ))}
           <button
             type="button"
-            className={accountOpen ? "tab active" : "tab"}
+            className={accountOpen || bellOpen ? "tab active" : "tab"}
             aria-expanded={accountOpen}
             aria-controls="account-sheet"
-            onClick={() => setAccountOpen((v) => !v)}
+            onClick={() => { setBellOpen(false); setAccountOpen((v) => !v); }}
           >
+            {notifications.unread > 0 && <span className="tab-dot" aria-label={t.shell.notifNew(notifications.unread)} />}
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" strokeWidth="2" aria-hidden="true">
               <circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0116 0" />
             </svg>
@@ -208,6 +212,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </nav>
 
+        {bellOpen && <NotificationsSheet state={notifications} onClose={closeBell} />}
         {accountOpen && (
           <div className="sheet-backdrop" onClick={() => setAccountOpen(false)}>
             <div id="account-sheet" className="sheet" role="dialog" aria-label={t.nav.account} onClick={(e) => e.stopPropagation()}>
@@ -222,6 +227,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 </span>
                 {me.plan === "PRO" && <span className="plan">PRO</span>}
               </div>
+              {/* Phones: there is no top bar, so the bell is here */}
+              <button type="button" className="btn btn-ghost btn-block sheet-bell" onClick={() => { setAccountOpen(false); setBellOpen(true); }}>
+                <BellIcon />
+                {t.shell.notifications}
+                {notifications.unread > 0 && <span className="bell-count">{notifications.unread > 9 ? "9+" : notifications.unread}</span>}
+              </button>
               <Link href="/pro" className={me.plan === "PRO" ? "btn btn-ghost btn-block sheet-pro" : "btn btn-block sheet-pro"}
                     onClick={() => setAccountOpen(false)}>
                 {me.plan === "PRO"

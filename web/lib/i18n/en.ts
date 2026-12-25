@@ -124,6 +124,12 @@ const en = {
   },
   shell: {
     notifications: "Notifications",
+    notifNew: (n: number) => `${n} new`,
+    notifAce: "You got an ACE!",
+    notifMoment: (label: string) => `Great moment: ${label}`,
+    notifRound: (n: number) => `Round ${n}`,
+    notifMore: (n: number) => `${n} more`,
+    notifEmpty: "Nothing yet. When we find an ace or another great moment in your match, it shows up here.",
     cantLoad: "Can't load your account",
     autoImportOn: "Auto-import on",
     autoImportOff: "Auto-import off",
