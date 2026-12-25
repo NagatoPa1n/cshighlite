@@ -58,6 +58,7 @@ public class TelegramService {
     private final TransactionTemplate tx;
     private final ObjectMapper json;
     private final JdbcTemplate db;
+    private final RenderProgress progress;
     private final ExecutorService sender = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "telegram-sender");
         t.setDaemon(true);
@@ -65,7 +66,8 @@ public class TelegramService {
     });
 
     public TelegramService(AppProperties props, TelegramClient bot, UserRepository users, RenderJobRepository jobs,
-                           MatchRepository matches, HighlightRepository highlights, StorageService storage, PlatformTransactionManager txm, ObjectMapper json, JdbcTemplate db) {
+                           MatchRepository matches, HighlightRepository highlights, StorageService storage, PlatformTransactionManager txm, ObjectMapper json, JdbcTemplate db,
+                           RenderProgress progress) {
         this.props = props;
         this.bot = bot;
         this.users = users;
@@ -76,6 +78,7 @@ public class TelegramService {
         this.tx = new TransactionTemplate(txm);
         this.json = json;
         this.db = db;
+        this.progress = progress;
     }
 
     public boolean enabled() {
@@ -360,11 +363,14 @@ public class TelegramService {
     public void sendRenderLater(UUID jobId) {
         if (!enabled()) return;
         sender.submit(() -> {
+            boolean sent = false;
             try {
                 sendRender(jobId);
+                sent = true;
             } catch (RuntimeException e) {
                 log.warn("Telegram: could not send render {}: {}", jobId, e.getMessage());
             }
+            progress.videoSent(jobId, sent);
         });
     }
 

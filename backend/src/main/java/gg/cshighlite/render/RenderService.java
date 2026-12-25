@@ -54,6 +54,7 @@ public class RenderService {
     private final ObjectMapper json;
     private final ReplayStore replays;
     private final gg.cshighlite.telegram.TelegramService telegram;
+    private final gg.cshighlite.telegram.RenderProgress telegramProgress;
 
     /** One render job per highlight. */
     @Transactional
@@ -137,13 +138,14 @@ public class RenderService {
             log.warn("Event for unknown render job {}", event.jobId());
             return;
         }
-        RenderJob.Status status;
+        final RenderJob.Status status;
         try {
             status = RenderJob.Status.valueOf(event.status());
         } catch (IllegalArgumentException | NullPointerException e) {
             log.warn("Unknown render status {}", event.status());
             return;
         }
+        boolean failedNow = status == RenderJob.Status.FAILED && job.getStatus() != RenderJob.Status.FAILED;
         job.setStatus(status);
         job.setProgress(Math.max(0, Math.min(100, event.progress())));
         job.setUpdatedAt(Instant.now());
@@ -151,15 +153,17 @@ public class RenderService {
             job.setProgress(100);
             job.setVideoKey(videoKey(job.getId()));
             job.setThumbnailKey(thumbnailKey(job.getId()));
-            // The finished video to the player's Telegram chat, once saved (runs in the background).
-            UUID done = job.getId();
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    telegram.sendRenderLater(done);
-                }
-            });
         }
+        // The progress bar, then the finished video, in the player's Telegram chat, once saved (runs in the background).
+        UUID id = job.getId();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                if (failedNow) telegramProgress.failed(id);
+                else if (status != RenderJob.Status.FAILED) telegramProgress.updateLater(id);
+                if (status == RenderJob.Status.DONE) telegram.sendRenderLater(id);
+            }
+        });
         if (status == RenderJob.Status.FAILED) {
             job.setError(event.error() == null ? "Render failed" : event.error());
         }
@@ -282,6 +286,7 @@ public class RenderService {
             @Override
             public void afterCommit() {
                 rabbit.convertAndSend(RabbitConfig.RENDER_JOBS, msg);
+                telegramProgress.updateLater(job.getId());
             }
         });
         return job;

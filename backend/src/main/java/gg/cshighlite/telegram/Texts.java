@@ -4,8 +4,10 @@ package gg.cshighlite.telegram;
 final class Texts {
 
     final String cmdStart, cmdHelp, description, shortDescription, welcome, help, helpNotLinked, openApp,
-            makeAnother, watch, cmdAlerts, alertsOn, alertsOff, makeVideo;
-    private final String linked, welcomeBack, videoReady, videoReadyLink, gotAce, gotAceMap, gotMoment, gotMomentMap, moment, more;
+            makeAnother, watch, cmdAlerts, alertsOn, alertsOff, makeVideo,
+            openOnSite, queued, recording, encoding, sending, tryAgain;
+    private final String linked, welcomeBack, videoReady, videoReadyLink, gotAce, gotAceMap, gotMoment, gotMomentMap, moment, more,
+            queuedAt, renderFailed;
 
     private Texts(String[] s) {
         cmdStart = s[0]; cmdHelp = s[1]; description = s[2]; shortDescription = s[3]; welcome = s[4];
@@ -13,6 +15,8 @@ final class Texts {
         linked = s[10]; welcomeBack = s[11]; videoReady = s[12]; videoReadyLink = s[13];
         cmdAlerts = s[14]; alertsOn = s[15]; alertsOff = s[16]; makeVideo = s[17];
         gotAce = s[18]; gotAceMap = s[19]; gotMoment = s[20]; gotMomentMap = s[21]; moment = s[22]; more = s[23];
+        openOnSite = s[24]; queued = s[25]; queuedAt = s[26]; recording = s[27]; encoding = s[28]; sending = s[29];
+        renderFailed = s[30]; tryAgain = s[31];
     }
 
     String linked(String nickname) { return linked.replace("{nick}", nickname); }
@@ -23,6 +27,8 @@ final class Texts {
     String gotAce(String map) { return map.isEmpty() ? gotAce : gotAceMap.replace("{map}", map); }
     String gotMoment(String label, String map) { return (map.isEmpty() ? gotMoment : gotMomentMap.replace("{map}", map)).replace("{label}", label); }
     String moment(int round, String label) { return moment.replace("{round}", String.valueOf(round)).replace("{label}", label); }
+    String queuedAt(int place) { return queuedAt.replace("{n}", String.valueOf(place)); }
+    String renderFailed(String name) { return renderFailed.replace("{name}", name); }
     String more(int count) { return more.replace("{n}", String.valueOf(count)); }
 
     /** uz, ru or en from Telegram's language_code (Uzbek when unknown). */
@@ -72,6 +78,14 @@ final class Texts {
             "⚡ Zo'r lahza: {label} ({map})",
             "{round}-raund: {label}",
             "va yana {n} ta lahza",
+            "Saytda ochish",
+            "Navbatda",
+            "Navbatda: {n}-o'rin",
+            "Lahzalar yozib olinmoqda",
+            "Video yig'ilmoqda",
+            "Video yuborilmoqda",
+            "⚠️ {name}\n\nBu video chiqmadi. Kechirasiz! Tugmani bosib, qayta urinib ko'ring.",
+            "🔁 Qayta urinish",
     });
 
     private static final Texts RU = new Texts(new String[]{
@@ -104,6 +118,14 @@ final class Texts {
             "⚡ Отличный момент: {label} ({map})",
             "Раунд {round}: {label}",
             "и ещё моментов: {n}",
+            "Открыть на сайте",
+            "В очереди",
+            "В очереди: {n}-е место",
+            "Записываем моменты",
+            "Собираем видео",
+            "Отправляем видео",
+            "⚠️ {name}\n\nЭто видео не получилось. Извините! Нажмите кнопку, чтобы попробовать ещё раз.",
+            "🔁 Попробовать ещё раз",
     });
 
     private static final Texts EN = new Texts(new String[]{
@@ -136,5 +158,13 @@ final class Texts {
             "⚡ Great moment: {label} ({map})",
             "Round {round}: {label}",
             "and {n} more",
+            "Open on the site",
+            "In the queue",
+            "In the queue: number {n}",
+            "Recording the moments",
+            "Putting the video together",
+            "Sending the video",
+            "⚠️ {name}\n\nThis video didn't work. Sorry! Tap the button to try again.",
+            "🔁 Try again",
     });
 }
